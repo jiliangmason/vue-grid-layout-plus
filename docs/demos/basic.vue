@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 // 嵌套布局数据
 const nestedLayout1 = reactive([
@@ -19,10 +19,10 @@ const nestedLayout2 = reactive([
 ])
 
 const layout = reactive([
-  { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
-  { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
-  { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
-  { x: 60, y: 0, w: 20, h: 10, i: '3', static: false },
+  // { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
+  // { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
+  // { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
+  // { x: 60, y: 0, w: 20, h: 10, i: '3', static: false },
   // { x: 8, y: 0, w: 2, h: 3, i: '4', static: false },
   // { x: 10, y: 0, w: 2, h: 3, i: '5', static: false },
   // { x: 0, y: 5, w: 2, h: 5, i: '6', static: false },
@@ -51,21 +51,144 @@ const layout = reactive([
     nestedLayout: nestedLayout1,
   },
 ])
+const selectedItemId = ref<string | null>(null)
+const colNum = ref(96)
 
 // 动态调整容器尺寸
 function adjustContainerSize(containerItem: any) {}
 
-// 初始化时调整所有容器尺寸
-onMounted(() => {
-  // 延迟执行，确保 DOM 已渲染
-  setTimeout(() => {
-    layout.forEach(item => {
-      if (item.container) {
-        // adjustContainerSize(item)
+function selectItem(id: string) {
+  selectedItemId.value = selectedItemId.value === id ? null : id
+}
+
+// 生成随机两位数 ID 的函数
+function generateRandomId(): string {
+  const id = Math.floor(Math.random() * 90) + 10 // 生成 10-99 之间的随机数
+  return id.toString()
+}
+
+function addItem() {
+  insertNewItem(nestedLayout1)
+}
+
+function insertNewItem(layoutData: any) {
+  const id = generateRandomId()
+  const target = layoutData.find((item: any) => item.i === selectedItemId.value)
+  let currentC = {} as any
+  if (target) {
+    currentC = {
+      x: target.x,
+      y: target.y,
+      w: 20,
+      h: 10,
+      i: id,
+    }
+
+    const overlappingCards = []
+    for (const obj of layoutData) {
+      if (
+        obj.x < currentC.x + currentC.w &&
+        obj.x + obj.w > currentC.x &&
+        obj.y < currentC.y + currentC.h &&
+        obj.y + obj.h > currentC.y
+      ) {
+        overlappingCards.push(obj)
+      }
+    }
+
+    const targetOverlappingCards = overlappingCards.filter(item => item.x > target.x + target.w)
+    const maxY = targetOverlappingCards.reduce((max, item) => {
+      return Math.max(max, item.y + item.h)
+    }, 0)
+
+    currentC.x = target.x
+    currentC.y = maxY
+
+    layoutData.push(currentC)
+  }
+}
+
+function getPositionForNewItem(newItem: any, layoutData: any) {
+  //1、确定边界
+  let gridMap = [] as any
+  const maxX = colNum.value
+  let maxY = 0
+  //2、找到Y的最大值
+  let allY = layoutData.map((item: any) => item.y + item.h)
+  maxY = allY.length ? Math.max.apply(null, allY) : 0
+
+  let isFind = false,
+    findx = 0,
+    findy = 0
+  if (maxY) {
+    //3、生成整个画布的方格地图
+    let i, j
+    for (i = 0; i < maxX; i++) {
+      gridMap[i] = []
+      for (j = 0; j < maxY; j++) {
+        gridMap[i][j] = 0
+      }
+    }
+    //4、标注已被占用的方格
+    let a: number, b: number, axw: number, byh: number
+    layoutData.forEach(({ x, y, w, h }: { x: number, y: number, w: number, h: number }) => {
+      axw = x + w
+      byh = y + h
+      for (a = x; a < axw; a++) {
+        for (b = y; b < byh; b++) {
+          gridMap[a][b] = w
+        }
       }
     })
-  }, 100)
-})
+    //5、根据以上标注的位置信息寻位，w表示已被占用，0表示未被占用
+    let x, y, cx, cy, xw, yh
+    for (y = 0; y < maxY; y++) {
+      yh = y + newItem.h
+      for (x = 0; x < maxX; x++) {
+        if (gridMap[x] && gridMap[x][y]) {
+          x = Math.min(maxX - 1, x + gridMap[x][y])
+        }
+        xw = x + newItem.w
+        if (!gridMap[x][y] && xw < maxX && yh < maxY) {
+          //在画布内未被占用，则从这个位置开始寻位，看是否能找到足够的位置放新卡片
+          let isMatch = true
+          for (cy = y; cy < yh; cy++) {
+            for (cx = x; cx < xw; cx++) {
+              if (gridMap[cx][cy]) {
+                x = cx + gridMap[cx][cy] //跳过组件的x，提升性能的关键一步
+                isMatch = false //进来说明已被占用，跳过x，y位置，找下一个方格
+                break
+              }
+            }
+            //被占用则退出当前寻位循环
+            if (!isMatch) {
+              break
+            }
+          }
+          //寻位结束：寻位的所有方格都没被占用的，则找到位置
+          if (isMatch) {
+            isFind = true
+            findx = x
+            findy = y
+            break
+          }
+        }
+      }
+      //找到则退出整个循环
+      if (isFind) {
+        break
+      }
+    }
+    //遍历完没有找到合适位置，则直接放在最后一行的开始位置x=0，y = maxY+1
+    if (!isFind) {
+      findx = 0
+      findy = maxY + 1
+    }
+  }
+  gridMap = []
+  allY = []
+  return { x: findx, y: findy }
+}
 
 const gridItemRowHeight = computed(() => {
   if (layout.length === 0) return 30
@@ -76,10 +199,13 @@ const gridItemRowHeight = computed(() => {
 </script>
 
 <template>
+  <button type="button" @click="addItem">
+    添加组件
+  </button>
   <GridLayout
     v-model:layout="layout"
     :row-height="gridItemRowHeight"
-    :col-num="96"
+    :col-num="colNum"
     :responsive="false"
   >
     <template #item="{ item }">
@@ -88,7 +214,7 @@ const gridItemRowHeight = computed(() => {
         <GridLayout
           :layout="nestedLayout1"
           :row-height="10"
-          :col-num="96"
+          :col-num="colNum"
           :margin="[2, 2]"
           :responsive="false"
           :vertical-compact="true"
@@ -98,8 +224,12 @@ const gridItemRowHeight = computed(() => {
           @layout-updated="() => adjustContainerSize(item)"
         >
           <template #item="{ item: nestedItem }">
-            <div class="nested-item">
-              <span class="nested-item-text">{{ nestedItem.i }}</span>
+            <div
+              class="grid-item-content"
+              :class="{ selected: selectedItemId === nestedItem.i }"
+              @click="selectItem(nestedItem.i)"
+            >
+              <span class="text">{{ nestedItem.i }}</span>
             </div>
           </template>
         </GridLayout>
@@ -148,23 +278,19 @@ const gridItemRowHeight = computed(() => {
   min-height: 100%;
 }
 
-:deep(.nested-item) {
+.grid-item-content {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 12px;
-  font-weight: bold;
-  color: white;
-  background-color: rgba(33, 150, 243, 80%);
-  border: 1px solid #2196f3;
-  border-radius: 2px;
 }
 
-:deep(.nested-item-text) {
-  text-align: center;
+.grid-item-content.selected {
+  color: white;
+  background-color: #007bff !important;
+  box-shadow: 0 0 10px rgba(0, 123, 255, 50%);
 }
 
 .text {
