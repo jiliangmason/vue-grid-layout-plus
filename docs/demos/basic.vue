@@ -12,16 +12,17 @@ const nestedLayout1 = reactive([
 ])
 
 const nestedLayout2 = reactive([
-  { x: 0, y: 0, w: 1, h: 1, i: 'n2-1' },
-  { x: 1, y: 0, w: 1, h: 1, i: 'n2-2' },
-  { x: 0, y: 1, w: 1, h: 1, i: 'n2-3' },
-  { x: 1, y: 1, w: 1, h: 1, i: 'n2-4' },
+  { x: 0, y: 0, w: 20, h: 10, i: 'n2-1' },
+  { x: 20, y: 0, w: 20, h: 10, i: 'n2-2' },
+  { x: 0, y: 10, w: 40, h: 10, i: 'n2-3' },
+  { x: 0, y: 20, w: 20, h: 10, i: 'n2-4' },
+  { x: 20, y: 20, w: 20, h: 10, i: 'n2-5' },
 ])
 
 const layout = reactive([
-  // { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
-  // { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
-  // { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
+  { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
+  { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
+  { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
   // { x: 60, y: 0, w: 20, h: 10, i: '3', static: false },
   // { x: 8, y: 0, w: 2, h: 3, i: '4', static: false },
   // { x: 10, y: 0, w: 2, h: 3, i: '5', static: false },
@@ -53,6 +54,21 @@ const layout = reactive([
 ])
 const selectedItemId = ref<string | null>(null)
 const colNum = ref(96)
+const activeTab = ref('layout1')
+
+// 定义 tabs 和对应的布局数据
+const tabConfigs = reactive([
+  {
+    name: 'layout1',
+    label: '布局1',
+    layout: nestedLayout1,
+  },
+  {
+    name: 'layout2',
+    label: '布局2',
+    layout: nestedLayout2,
+  },
+])
 
 // 动态调整容器尺寸
 function adjustContainerSize(containerItem: any) {}
@@ -68,7 +84,44 @@ function generateRandomId(): string {
 }
 
 function addItem() {
-  insertNewItem(nestedLayout1)
+  const currentTab = tabConfigs.find(tab => tab.name === activeTab.value)
+  if (currentTab) {
+    insertNewItem(currentTab.layout)
+  }
+}
+
+// 添加新的 tab
+function addTab() {
+  const newTabName = `layout${tabConfigs.length + 1}`
+  const newLayout = reactive([
+    { x: 0, y: 0, w: 20, h: 10, i: `${newTabName}-1` },
+  ])
+  
+  tabConfigs.push({
+    name: newTabName,
+    label: `布局${tabConfigs.length + 1}`,
+    layout: newLayout,
+  })
+  
+  // 切换到新添加的 tab
+  activeTab.value = newTabName
+}
+
+// 删除 tab
+function removeTab(tabName: string) {
+  if (tabConfigs.length <= 1) {
+    alert('至少需要保留一个布局')
+    return
+  }
+  
+  const index = tabConfigs.findIndex(tab => tab.name === tabName)
+  if (index > -1) {
+    tabConfigs.splice(index, 1)
+    // 如果删除的是当前激活的 tab，切换到第一个 tab
+    if (activeTab.value === tabName) {
+      activeTab.value = tabConfigs[0].name
+    }
+  }
 }
 
 function insertNewItem(layoutData: any) {
@@ -199,9 +252,14 @@ const gridItemRowHeight = computed(() => {
 </script>
 
 <template>
-  <button type="button" @click="addItem">
-    添加组件
-  </button>
+  <div class="control-panel">
+    <button type="button" @click="addItem">
+      添加组件
+    </button>
+    <button type="button" @click="addTab">
+      添加布局
+    </button>
+  </div>
   <GridLayout
     v-model:layout="layout"
     :row-height="gridItemRowHeight"
@@ -211,29 +269,44 @@ const gridItemRowHeight = computed(() => {
     <template #item="{ item }">
       <!-- 如果是容器且有嵌套布局，渲染嵌套的 grid-layout -->
       <div v-if="item.container" class="container-wrapper">
-        <GridLayout
-          :layout="nestedLayout1"
-          :row-height="10"
-          :col-num="colNum"
-          :margin="[2, 2]"
-          :responsive="false"
-          :vertical-compact="true"
-          :is-draggable="true"
-          :is-resizable="true"
-          class="nested-grid-layout"
-          @layout-updated="() => adjustContainerSize(item)"
+        <el-tabs
+          v-model="activeTab"
+          type="card"
+          class="container-tabs"
+          closable
         >
-          <template #item="{ item: nestedItem }">
-            <div
-              class="grid-item-content"
-              :class="{ selected: selectedItemId === nestedItem.i }"
-              @click="selectItem(nestedItem.i)"
+          <el-tab-pane
+            v-for="tabConfig in tabConfigs"
+            :key="tabConfig.name"
+            :label="tabConfig.label"
+            :name="tabConfig.name"
+            :closable="tabConfigs.length > 1"
+            @close="removeTab(tabConfig.name)"
+          >
+            <GridLayout
+              :layout="tabConfig.layout"
+              :row-height="10"
+              :col-num="colNum"
+              :margin="[2, 2]"
+              :responsive="false"
+              :vertical-compact="true"
+              :is-draggable="true"
+              :is-resizable="true"
+              class="nested-grid-layout"
+              @layout-updated="() => adjustContainerSize(item)"
             >
-              <span class="text">{{ nestedItem.i }}</span>
-            </div>
-          </template>
-        </GridLayout>
-        <!-- 固定在底部的标签 -->
+              <template #item="{ item: nestedItem }">
+                <div
+                  class="grid-item-content"
+                  :class="{ selected: selectedItemId === nestedItem.i }"
+                  @click="selectItem(nestedItem.i)"
+                >
+                  <span class="text">{{ nestedItem.i }}</span>
+                </div>
+              </template>
+            </GridLayout>
+          </el-tab-pane>
+        </el-tabs>
       </div>
       <!-- 否则渲染默认内容 -->
       <span v-else class="text">{{
@@ -261,12 +334,55 @@ const gridItemRowHeight = computed(() => {
   background-color: #cce;
 }
 
+/* 控制面板样式 */
+.control-panel {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.control-panel button {
+  padding: 8px 16px;
+  font-size: 14px;
+  color: white;
+  cursor: pointer;
+  background-color: #007bff;
+  border: 0;
+  border-radius: 4px;
+}
+
+.control-panel button:hover {
+  background-color: #0056b3;
+}
+
 /* 容器元素样式 - 为所有包含 container="true" 的 section 设置滚动条 */
 
 /* 容器包装器样式 */
 :deep(.vgl-item[container='true'] .container-wrapper) {
   position: relative;
   width: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* 容器内的 tabs 样式 */
+:deep(.container-tabs) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+:deep(.container-tabs .el-tabs__header) {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+:deep(.container-tabs .el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+}
+
+:deep(.container-tabs .el-tab-pane) {
   height: 100%;
   overflow: auto;
 }
