@@ -84,25 +84,27 @@ const gridItemRowHeight = computed(() => {
   >
     <template #item="{ item }">
       <!-- 如果是容器且有嵌套布局，渲染嵌套的 grid-layout -->
-      <GridLayout
-        v-if="item.container"
-        :layout="nestedLayout1"
-        :row-height="10"
-        :col-num="96"
-        :margin="[2, 2]"
-        :responsive="false"
-        :vertical-compact="true"
-        :is-draggable="true"
-        :is-resizable="true"
-        class="nested-grid-layout"
-        @layout-updated="() => adjustContainerSize(item)"
-      >
-        <template #item="{ item: nestedItem }">
-          <div class="nested-item">
-            <span class="nested-item-text">{{ nestedItem.i }}</span>
-          </div>
-        </template>
-      </GridLayout>
+      <div v-if="item.container" class="container-wrapper">
+        <GridLayout
+          :layout="nestedLayout1"
+          :row-height="10"
+          :col-num="96"
+          :margin="[2, 2]"
+          :responsive="false"
+          :vertical-compact="true"
+          :is-draggable="true"
+          :is-resizable="true"
+          class="nested-grid-layout"
+          @layout-updated="() => adjustContainerSize(item)"
+        >
+          <template #item="{ item: nestedItem }">
+            <div class="nested-item">
+              <span class="nested-item-text">{{ nestedItem.i }}</span>
+            </div>
+          </template>
+        </GridLayout>
+        <!-- 固定在底部的标签 -->
+      </div>
       <!-- 否则渲染默认内容 -->
       <span v-else class="text">{{
         `${item.i}${item.static ? '- Static' : ''}${item.container ? '- Container' : ''}`
@@ -129,40 +131,21 @@ const gridItemRowHeight = computed(() => {
   background-color: #cce;
 }
 
-/* 容器元素样式 */
-:deep(.vgl-item[data-i='container1']),
-:deep(.vgl-item[data-i='container2']) {
-  position: relative;
-  background-color: #f3e5f5;
-  border: 2px solid #9c27b0;
-  opacity: 90%;
-}
+/* 容器元素样式 - 为所有包含 container="true" 的 section 设置滚动条 */
 
-/* 容器标签 */
-:deep(.vgl-item[data-i='container1']::before),
-:deep(.vgl-item[data-i='container2']::before) {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  z-index: 10;
-  padding: 2px 4px;
-  font-size: 10px;
-  font-weight: bold;
-  color: white;
-  content: 'Container';
-  background-color: #9c27b0;
-  border-radius: 2px;
+/* 容器包装器样式 */
+:deep(.vgl-item[container='true'] .container-wrapper) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
 }
 
 /* 嵌套布局样式 */
 :deep(.nested-grid-layout) {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(255, 255, 255, 10%);
-  border-radius: 4px;
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
 }
 
 :deep(.nested-item) {
