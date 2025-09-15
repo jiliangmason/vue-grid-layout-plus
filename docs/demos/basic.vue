@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 import { createEventEmitter, throttle } from '@vexip-ui/utils'
+import { getFirstCollision } from '../../src/helpers/common'
 
 // 嵌套布局数据
 const nestedLayout1 = reactive([
@@ -51,26 +52,19 @@ const layout = reactive([
     i: 'container1',
     static: false,
     container: true,
-    nestedLayout: nestedLayout1,
   },
 ])
 const selectedItemId = ref<string | null>(null)
 const selectedOuterItemId = ref<string | null>(null)
 const colNum = ref(96)
 const activeTab = ref('layout1')
+const gridLayout_sub = ref<any>()
+
+const dragItem = { x: 0, y: 0, w: 20, h: 10, i: '' }
 
 // 拖拽相关
 const wrapper = ref<HTMLElement>()
 const gridLayout = ref<any>()
-
-// 监听 GridItem 的 move 和 moved 事件
-onMounted(() => {
-  if (gridLayout.value && gridLayout.value.emitter) {
-    gridLayout.value.emitter.on('move', handleItemMove)
-    gridLayout.value.emitter.on('moved', handleItemMoved)
-  }
-})
-
 
 // 定义 tabs 和对应的布局数据
 const tabConfigs = reactive([
@@ -277,49 +271,68 @@ function gridItemRowHeight(layoutData = layout, baseHeight = 30, margin = 2) {
   return computed(() => calculateGridRowHeight(layoutData, baseHeight, margin))
 }
 
+// function collides(l1: any, id: string, newX: number, newY: number): boolean {
+//   if (l1.id === id) return false // same element
+//   if (l1.x + l1.w <= newX) return false // l1 is left of l2
+//   if (l1.x >= l2.x + l2.w) return false // l1 is right of l2
+//   if (l1.y + l1.h <= l2.y) return false // l1 is above l2
+//   if (l1.y >= l2.y + l2.h) return false // l1 is below l2
+//   return true // boxes overlap
+// }
+
 
 // 处理 GridItem 的拖拽事件
 function handleItemMove(id: string | number, newX: number, newY: number) {
-  console.log('Item moved:', id, 'to', newX, newY)
+  // console.log('Item moved:', id, 'to', newX, newY)
   
   // 获取当前拖拽的元素
   const item = layout.find(layoutItem => layoutItem.i === id)
   if (!item || item.container) return
-  
-  // 检查是否拖拽到了容器内
-  const targetContainer = layout.find(container => 
-    container.container && 
-    newX >= container.x && 
-    newY >= container.y && 
-    newX + item.w <= container.x + container.w && 
-    newY + item.h <= container.y + container.h,
-  )
-  console.log('targetContainer', targetContainer)
-  if (targetContainer && targetContainer.nestedLayout) {
-    // 将元素移动到容器内
-    const newItem = {
-      x: newX - targetContainer.x,
-      y: newY - targetContainer.y,
+
+  item.x = newX
+  item.y = newY
+
+  const collision = getFirstCollision(layout, item) as any
+  // console.log('collision', collision)
+
+  if (collision?.container && !tabConfigs[0].layout.find((item: any) => item.i === 'dropId')) {
+    tabConfigs[0].layout.push({
+      x: (tabConfigs[0].layout.length * 20) * colNum.value,
+      y: tabConfigs[0].layout.length + colNum.value,
       w: item.w,
       h: item.h,
-      i: generateRandomId(),
-      originalId: item.i,
-    }
-    
-    // 计算合适的位置
-    const position = getPositionForNewItem(newItem, targetContainer.nestedLayout)
-    newItem.x = position.x
-    newItem.y = position.y
-    
-    targetContainer.nestedLayout.push(newItem)
-    
-    // 从外部布局中移除原元素
-    const outerIndex = layout.findIndex(layoutItem => layoutItem.i === item.i)
-    if (outerIndex > -1) {
-      layout.splice(outerIndex, 1)
-    }
-    
-    console.log(`已将元素 ${item.i} 拖入容器 ${targetContainer.i}`)
+      i: 'dropId',
+    })
+  }
+
+  const index = tabConfigs[0].layout.findIndex(item => item.i === 'dropId')
+  if (index > -1) {
+    nextTick(() => {
+      const item_drop = gridLayout_sub.value[0].getItem('dropId')
+      // console.log('item_drop', gridLayout_sub.value[0], item_drop)
+      if (!item_drop) return
+  
+      try {
+        item_drop.wrapper.style.display = 'none'
+      } catch (e) {}
+
+      Object.assign(item_drop.state, {
+        top: 0,
+        left: 0,
+      })
+
+      const newPos = item_drop.calcXY(0, 0)
+
+      if (collision) {
+        gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, dragItem.h, dragItem.w)
+        dragItem.i = generateRandomId()
+        dragItem.x = tabConfigs[0].layout[index].x
+        dragItem.y = tabConfigs[0].layout[index].y
+      } else {
+        gridLayout_sub.value[0].dragEvent('dragend', 'dropId', newPos.x, newPos.y, dragItem.h, dragItem.w)
+        tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
+      }
+    })
   }
 }
 
@@ -327,7 +340,56 @@ function handleItemMove(id: string | number, newX: number, newY: number) {
 function handleItemMoved(id: string | number, newX: number, newY: number) {
   console.log('Item moved end:', id, 'to', newX, newY)
   // 这里可以添加拖拽结束后的逻辑
+  const item = layout.find(layoutItem => layoutItem.i === id)
+  if (!item || item.container) return
+
+  item.x = newX
+  item.y = newY
+
+  const collision = getFirstCollision(layout, item) as any
+  
+  if (collision) {
+    gridLayout_sub.value[0].dragEvent('dragend', 'dropId', dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+  } else {
+    return
+  }
+  
+  tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
+  tabConfigs[0].layout.push({
+    x: dragItem.x,
+    y: dragItem.y,
+    w: dragItem.w,
+    h: dragItem.h,
+    i: dragItem.i,
+  })
+
+  nextTick(() => {
+    gridLayout_sub.value[0].dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+    
+    const item_drop = gridLayout_sub.value[0].getItem('dropId')
+    
+    if (!item_drop) return
+    
+    try {
+      item_drop.wrapper.style.display = ''
+    } catch (e) {}
+  })
 }
+
+const mouseAt = { x: -1, y: -1 }
+
+function syncMousePosition(event: MouseEvent) {
+  mouseAt.x = event.clientX
+  mouseAt.y = event.clientY
+}
+
+onMounted(() => {
+  document.addEventListener('dragover', syncMousePosition)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('dragover', syncMousePosition)
+})
 
 
 </script>
@@ -379,12 +441,13 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
               @close="removeTab(tabConfig.name)"
             >
               <GridLayout
+                ref="gridLayout_sub"
                 :layout="tabConfig.layout"
                 :row-height="gridItemRowHeight(tabConfig.layout as any[], item.h, 2)"
                 :col-num="colNum"
                 :margin="[2, 2]"
                 :responsive="false"
-                :vertical-compact="false"
+                :vertical-compact="true"
                 :is-draggable="true"
                 :is-resizable="true"
                 class="nested-grid-layout"

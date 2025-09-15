@@ -169,7 +169,9 @@ export function getLayoutItem(layout: Layout, id: number | string): LayoutItem |
  */
 export function getFirstCollision(layout: Layout, layoutItem: LayoutItem): LayoutItem | undefined {
   for (let i = 0, len = layout.length; i < len; i++) {
-    if (collides(layout[i], layoutItem)) return layout[i]
+    if (collides(layout[i], layoutItem)) { 
+      return layout[i]
+    }
   }
 }
 
@@ -241,7 +243,9 @@ export function moveElement(
     if (layoutItem.y > collision.y && layoutItem.y - collision.y > collision.h / 4) continue
 
     // Don't move static items - we have to move *this* element away
-    if (collision.static || collision.container) {
+    if (collision.static) {
+      layout = moveElementAwayFromCollision(layout, collision, layoutItem, isUserAction)
+    } else if (collision.container) {
       layout = moveElementAwayFromCollision(layout, collision, layoutItem, isUserAction)
     } else {
       layout = moveElementAwayFromCollision(layout, layoutItem, collision, isUserAction)
