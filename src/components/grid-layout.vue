@@ -31,6 +31,8 @@ import {
   getColsFromBreakpoint,
 } from '../helpers/responsive'
 
+import { wrap } from 'module'
+
 import type { Breakpoint, Layout, LayoutInstance } from '../helpers/types'
 import type { GridLayoutProps } from './types'
 
@@ -249,7 +251,7 @@ provide(
 )
 provide(EMITTER_KEY, emitter)
 
-defineExpose({ state, getItem, resizeEvent, dragEvent, layoutUpdate })
+defineExpose({ state, getItem, resizeEvent, dragEvent, layoutUpdate, wrapper })
 
 function increaseItem(item: any) {
   itemInstances.set(item.i, item)

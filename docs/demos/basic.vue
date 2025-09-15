@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 import { createEventEmitter, throttle } from '@vexip-ui/utils'
-import { getFirstCollision } from '../../src/helpers/common'
+import { compact, getFirstCollision } from '../../src/helpers/common'
 
 // 嵌套布局数据
 const nestedLayout1 = reactive([
@@ -282,9 +282,7 @@ function gridItemRowHeight(layoutData = layout, baseHeight = 30, margin = 2) {
 
 
 // 处理 GridItem 的拖拽事件
-function handleItemMove(id: string | number, newX: number, newY: number) {
-  // console.log('Item moved:', id, 'to', newX, newY)
-  
+async function handleItemMove(id: string | number, newX: number, newY: number, evt: any) {  
   // 获取当前拖拽的元素
   const item = layout.find(layoutItem => layoutItem.i === id)
   if (!item || item.container) return
@@ -293,7 +291,7 @@ function handleItemMove(id: string | number, newX: number, newY: number) {
   item.y = newY
 
   const collision = getFirstCollision(layout, item) as any
-  // console.log('collision', collision)
+  const parentRect = gridLayout_sub.value[0].wrapper.getBoundingClientRect()
 
   if (collision?.container && !tabConfigs[0].layout.find((item: any) => item.i === 'dropId')) {
     tabConfigs[0].layout.push({
@@ -307,32 +305,44 @@ function handleItemMove(id: string | number, newX: number, newY: number) {
 
   const index = tabConfigs[0].layout.findIndex(item => item.i === 'dropId')
   if (index > -1) {
-    nextTick(() => {
-      const item_drop = gridLayout_sub.value[0].getItem('dropId')
-      // console.log('item_drop', gridLayout_sub.value[0], item_drop)
-      if (!item_drop) return
+    await nextTick()
+    const item_drop = gridLayout_sub.value[0].getItem('dropId')
+    // console.log('item_drop', gridLayout_sub.value[0], item_drop)
+    if (!item_drop) return
   
-      try {
-        item_drop.wrapper.style.display = 'none'
-      } catch (e) {}
+    try {
+      item_drop.wrapper.style.display = 'none'
+    } catch (e) {}
 
-      Object.assign(item_drop.state, {
-        top: 0,
-        left: 0,
-      })
-
-      const newPos = item_drop.calcXY(0, 0)
-
-      if (collision) {
-        gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, dragItem.h, dragItem.w)
-        dragItem.i = generateRandomId()
-        dragItem.x = tabConfigs[0].layout[index].x
-        dragItem.y = tabConfigs[0].layout[index].y
-      } else {
-        gridLayout_sub.value[0].dragEvent('dragend', 'dropId', newPos.x, newPos.y, dragItem.h, dragItem.w)
-        tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
-      }
+      
+    const left = evt.clientX - parentRect.left
+    const top = evt.clientY - parentRect.top + gridLayout_sub.value[0].wrapper.scrollTop
+    Object.assign(item_drop.state, {
+      top,
+      left,
     })
+    const newPos = item_drop.calcXY(top, left)
+    console.log('position-collision', top, left, newPos)
+    // const newPos = {
+    //   x: newX - collision.x,
+    //   y: newY - collision.y,
+    // }
+
+    if (collision) {
+      gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      gridLayout.value.dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      dragItem.i = generateRandomId()
+      dragItem.x = tabConfigs[0].layout[index].x
+      dragItem.y = tabConfigs[0].layout[index].y
+      dragItem.w = item.w
+      dragItem.h = item.h
+      await nextTick()
+      compact(tabConfigs[0].layout, false)
+    } else {
+      gridLayout_sub.value[0].dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
+    }
+    
   }
 }
 
@@ -367,6 +377,9 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
     gridLayout_sub.value[0].dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
     
     const item_drop = gridLayout_sub.value[0].getItem('dropId')
+
+    const index = layout.findIndex(layoutItem => layoutItem.i === id)
+    layout.splice(index, 1)
     
     if (!item_drop) return
     
@@ -425,7 +438,7 @@ onBeforeUnmount(() => {
         @move="handleItemMove"
         @moved="handleItemMoved"
       >
-        <div v-if="item.container" class="container-wrapper">
+        <div v-if="item.container" ref="containerWrapper" class="container-wrapper">
           <el-tabs
             v-model="activeTab"
             type="card"

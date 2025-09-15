@@ -594,7 +594,7 @@ function handleDrag(event: MouseEvent) {
   lastY = y
 
   if (innerX !== pos.x || innerY !== pos.y) {
-    emit('move', props.i, pos.x, pos.y)
+    emit('move', props.i, pos.x, pos.y, event)
   }
   if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
     emit('moved', props.i, pos.x, pos.y)
