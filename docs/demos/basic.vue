@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+
+import { createEventEmitter, throttle } from '@vexip-ui/utils'
 
 // 嵌套布局数据
 const nestedLayout1 = reactive([
@@ -53,8 +55,22 @@ const layout = reactive([
   },
 ])
 const selectedItemId = ref<string | null>(null)
+const selectedOuterItemId = ref<string | null>(null)
 const colNum = ref(96)
 const activeTab = ref('layout1')
+
+// 拖拽相关
+const wrapper = ref<HTMLElement>()
+const gridLayout = ref<any>()
+
+// 监听 GridItem 的 move 和 moved 事件
+onMounted(() => {
+  if (gridLayout.value && gridLayout.value.emitter) {
+    gridLayout.value.emitter.on('move', handleItemMove)
+    gridLayout.value.emitter.on('moved', handleItemMoved)
+  }
+})
+
 
 // 定义 tabs 和对应的布局数据
 const tabConfigs = reactive([
@@ -70,11 +86,16 @@ const tabConfigs = reactive([
   },
 ])
 
+
 // 动态调整容器尺寸
 function adjustContainerSize(containerItem: any) {}
 
 function selectItem(id: string) {
   selectedItemId.value = selectedItemId.value === id ? null : id
+}
+
+function selectOuterItem(id: string) {
+  selectedOuterItemId.value = selectedOuterItemId.value === id ? null : id
 }
 
 // 生成随机两位数 ID 的函数
@@ -243,77 +264,159 @@ function getPositionForNewItem(newItem: any, layoutData: any) {
   return { x: findx, y: findy }
 }
 
-const gridItemRowHeight = computed(() => {
-  if (layout.length === 0) return 30
-  const maxH = Math.max(...layout.map(item => item.h))
-  // const h = defaultGridItemHeight
-  return (30 * maxH + 2 * (maxH - 1) - 2 * (maxH - 1)) / maxH
-})
+// 动态计算网格行高的函数
+function calculateGridRowHeight(layoutData: any[], baseHeight = 30, margin = 2) {
+  if (layoutData.length === 0) return baseHeight
+  const maxH = Math.max(...layoutData.map(item => item.h))
+  // 基础高度 + 平均间距
+  return baseHeight + (margin * (maxH - 1)) / maxH
+}
+
+// 支持传参的网格行高计算函数
+function gridItemRowHeight(layoutData = layout, baseHeight = 30, margin = 2) {
+  return computed(() => calculateGridRowHeight(layoutData, baseHeight, margin))
+}
+
+
+// 处理 GridItem 的拖拽事件
+function handleItemMove(id: string | number, newX: number, newY: number) {
+  console.log('Item moved:', id, 'to', newX, newY)
+  
+  // 获取当前拖拽的元素
+  const item = layout.find(layoutItem => layoutItem.i === id)
+  if (!item || item.container) return
+  
+  // 检查是否拖拽到了容器内
+  const targetContainer = layout.find(container => 
+    container.container && 
+    newX >= container.x && 
+    newY >= container.y && 
+    newX + item.w <= container.x + container.w && 
+    newY + item.h <= container.y + container.h,
+  )
+  console.log('targetContainer', targetContainer)
+  if (targetContainer && targetContainer.nestedLayout) {
+    // 将元素移动到容器内
+    const newItem = {
+      x: newX - targetContainer.x,
+      y: newY - targetContainer.y,
+      w: item.w,
+      h: item.h,
+      i: generateRandomId(),
+      originalId: item.i,
+    }
+    
+    // 计算合适的位置
+    const position = getPositionForNewItem(newItem, targetContainer.nestedLayout)
+    newItem.x = position.x
+    newItem.y = position.y
+    
+    targetContainer.nestedLayout.push(newItem)
+    
+    // 从外部布局中移除原元素
+    const outerIndex = layout.findIndex(layoutItem => layoutItem.i === item.i)
+    if (outerIndex > -1) {
+      layout.splice(outerIndex, 1)
+    }
+    
+    console.log(`已将元素 ${item.i} 拖入容器 ${targetContainer.i}`)
+  }
+}
+
+// 处理 GridItem 的拖拽结束事件
+function handleItemMoved(id: string | number, newX: number, newY: number) {
+  console.log('Item moved end:', id, 'to', newX, newY)
+  // 这里可以添加拖拽结束后的逻辑
+}
+
+
 </script>
 
 <template>
   <div class="control-panel">
-    <button type="button" @click="addItem">
-      添加组件
-    </button>
-    <button type="button" @click="addTab">
-      添加布局
-    </button>
+    <div class="button-group">
+      <button type="button" @click="addItem">
+        添加组件
+      </button>
+      <button type="button" @click="addTab">
+        添加布局
+      </button>
+    </div>
   </div>
-  <GridLayout
-    v-model:layout="layout"
-    :row-height="gridItemRowHeight"
-    :col-num="colNum"
-    :responsive="false"
-  >
-    <template #item="{ item }">
-      <!-- 如果是容器且有嵌套布局，渲染嵌套的 grid-layout -->
-      <div v-if="item.container" class="container-wrapper">
-        <el-tabs
-          v-model="activeTab"
-          type="card"
-          class="container-tabs"
-          closable
-        >
-          <el-tab-pane
-            v-for="tabConfig in tabConfigs"
-            :key="tabConfig.name"
-            :label="tabConfig.label"
-            :name="tabConfig.name"
-            :closable="tabConfigs.length > 1"
-            @close="removeTab(tabConfig.name)"
+  <div ref="wrapper">
+    <GridLayout
+      ref="gridLayout"
+      v-model:layout="layout"
+      :row-height="gridItemRowHeight(layout)"
+      :col-num="colNum"
+      :responsive="false"
+    >
+      <grid-item
+        v-for="item in layout"
+        :key="item.i"
+        :i="item.i"
+        :w="item.w"
+        :h="item.h"
+        :x="item.x"
+        :y="item.y"
+        :class="{ 'nested-grid-item': item.container }"
+        @move="handleItemMove"
+        @moved="handleItemMoved"
+      >
+        <div v-if="item.container" class="container-wrapper">
+          <el-tabs
+            v-model="activeTab"
+            type="card"
+            class="container-tabs"
+            closable
           >
-            <GridLayout
-              :layout="tabConfig.layout"
-              :row-height="10"
-              :col-num="colNum"
-              :margin="[2, 2]"
-              :responsive="false"
-              :vertical-compact="true"
-              :is-draggable="true"
-              :is-resizable="true"
-              class="nested-grid-layout"
-              @layout-updated="() => adjustContainerSize(item)"
+            <el-tab-pane
+              v-for="tabConfig in tabConfigs"
+              :key="tabConfig.name"
+              :label="tabConfig.label"
+              :name="tabConfig.name"
+              :closable="tabConfigs.length > 1"
+              @close="removeTab(tabConfig.name)"
             >
-              <template #item="{ item: nestedItem }">
-                <div
-                  class="grid-item-content"
-                  :class="{ selected: selectedItemId === nestedItem.i }"
-                  @click="selectItem(nestedItem.i)"
-                >
-                  <span class="text">{{ nestedItem.i }}</span>
-                </div>
-              </template>
-            </GridLayout>
-          </el-tab-pane>
-        </el-tabs>
-      </div>
-      <!-- 否则渲染默认内容 -->
-      <span v-else class="text">{{
-        `${item.i}${item.static ? '- Static' : ''}${item.container ? '- Container' : ''}`
-      }}</span>
-    </template>
-  </GridLayout>
+              <GridLayout
+                :layout="tabConfig.layout"
+                :row-height="gridItemRowHeight(tabConfig.layout as any[], item.h, 2)"
+                :col-num="colNum"
+                :margin="[2, 2]"
+                :responsive="false"
+                :vertical-compact="false"
+                :is-draggable="true"
+                :is-resizable="true"
+                class="nested-grid-layout"
+                @layout-updated="() => adjustContainerSize(item)"
+              >
+                <template #item="{ item: nestedItem }">
+                  <div
+                    class="grid-item-content"
+                    :class="{ selected: selectedItemId === nestedItem.i }"
+                    @click="selectItem(nestedItem.i)"
+                  >
+                    <span class="text">{{ nestedItem.i }}</span>
+                  </div>
+                </template>
+              </GridLayout>
+            </el-tab-pane>
+          </el-tabs>
+        </div>
+        <!-- 否则渲染默认内容 -->
+        <div
+          v-else
+          class="outer-item"
+          @click="selectOuterItem(item.i)"
+        >
+          <span class="text">{{
+            `${item.i}${item.static ? '- Static' : ''}${item.container ? '- Container' : ''}`
+          }}</span>
+        </div>
+      </grid-item>
+      <!-- 如果是容器且有嵌套布局，渲染嵌套的 grid-layout -->
+    </GridLayout>
+  </div>
 </template>
 
 <style scoped>
@@ -337,8 +440,18 @@ const gridItemRowHeight = computed(() => {
 /* 控制面板样式 */
 .control-panel {
   display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 15px;
+  margin-bottom: 15px;
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+}
+
+.button-group {
+  display: flex;
   gap: 10px;
-  margin-bottom: 10px;
 }
 
 .control-panel button {
@@ -355,10 +468,53 @@ const gridItemRowHeight = computed(() => {
   background-color: #0056b3;
 }
 
+/* 配置区域样式 */
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  background-color: white;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+}
+
+.config-section h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #495057;
+}
+
+.config-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.config-item label {
+  min-width: 120px;
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.config-item input {
+  width: 80px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+}
+
+.config-item input:focus {
+  border-color: #007bff;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 25%);
+}
+
 /* 容器元素样式 - 为所有包含 container="true" 的 section 设置滚动条 */
 
 /* 容器包装器样式 */
-:deep(.vgl-item[container='true'] .container-wrapper) {
+:deep(.nested-grid-item .container-wrapper) {
   position: relative;
   width: 100%;
   height: 100%;
@@ -386,6 +542,7 @@ const gridItemRowHeight = computed(() => {
   height: 100%;
   overflow: auto;
 }
+
 
 /* 嵌套布局样式 */
 :deep(.nested-grid-layout) {
@@ -417,5 +574,36 @@ const gridItemRowHeight = computed(() => {
   margin: auto;
   font-size: 24px;
   text-align: center;
+}
+
+/* 外部可拖拽元素样式 */
+.outer-item {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.outer-item:hover {
+  background-color: #e3f2fd !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 15%);
+}
+
+.outer-item.dragging {
+  cursor: grabbing;
+  opacity: 50%;
+  transform: rotate(5deg);
+}
+
+.outer-item.drag-over-container {
+  background-color: #c8e6c9 !important;
+  border: 2px dashed #4caf50 !important;
+}
+
+/* 容器拖拽目标样式 */
+.container-wrapper.drag-target {
+  background-color: #fff3e0 !important;
+  border: 2px dashed #ff9800 !important;
 }
 </style>

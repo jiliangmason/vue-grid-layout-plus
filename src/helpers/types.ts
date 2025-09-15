@@ -13,6 +13,7 @@ export interface LayoutItem extends LayoutItemRequired {
   maxH?: number,
   moved?: boolean,
   static?: boolean,
+  container?: boolean,
   isDraggable?: boolean,
   isResizable?: boolean
 }

@@ -241,7 +241,7 @@ export function moveElement(
     if (layoutItem.y > collision.y && layoutItem.y - collision.y > collision.h / 4) continue
 
     // Don't move static items - we have to move *this* element away
-    if (collision.static) {
+    if (collision.static || collision.container) {
       layout = moveElementAwayFromCollision(layout, collision, layoutItem, isUserAction)
     } else {
       layout = moveElementAwayFromCollision(layout, layoutItem, collision, isUserAction)
