@@ -307,14 +307,14 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
   if (index > -1) {
     await nextTick()
     const item_drop = gridLayout_sub.value[0].getItem('dropId')
+    const item_parent = gridLayout.value.getItem(item.i)
     // console.log('item_drop', gridLayout_sub.value[0], item_drop)
     if (!item_drop) return
   
     try {
       item_drop.wrapper.style.display = 'none'
     } catch (e) {}
-
-      
+    
     const left = evt.clientX - parentRect.left
     const top = evt.clientY - parentRect.top + gridLayout_sub.value[0].wrapper.scrollTop
     Object.assign(item_drop.state, {
@@ -323,14 +323,12 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
     })
     const newPos = item_drop.calcXY(top, left)
     console.log('position-collision', top, left, newPos)
-    // const newPos = {
-    //   x: newX - collision.x,
-    //   y: newY - collision.y,
-    // }
 
     if (collision) {
       gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, item.h, item.w)
-      gridLayout.value.dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      if (item_parent.state.isDragging) {
+        gridLayout.value.dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      }
       dragItem.i = generateRandomId()
       dragItem.x = tabConfigs[0].layout[index].x
       dragItem.y = tabConfigs[0].layout[index].y
