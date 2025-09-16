@@ -331,7 +331,7 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
       if (item_parent.state.isDragging) {
         gridLayout.value.dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
       }
-      dragItem.i = generateRandomId()
+      dragItem.i = id.toString()
       dragItem.x = tabConfigs[0].layout[index].x
       dragItem.y = tabConfigs[0].layout[index].y
       dragItem.w = item.w
@@ -394,8 +394,10 @@ const sub_dropId = 'sub_dropId'
 // 处理子组件的拖拽事件
 async function handleSubItemMove(id: string | number, newX: number, newY: number, evt: any) {
   const { clientX, clientY } = evt
-  const offsetParent = (evt.target as HTMLElement)?.offsetParent || document.body
+  const offsetParent = ((evt.target as HTMLElement)?.offsetParent) || document.body
   const offsetParentRect = offsetParent.getBoundingClientRect()
+  const parent = wrapper.value as any
+  const parentRect = parent.getBoundingClientRect()
 
   // 使用基础边界检测
   const isOutside = checkIfOutsideParentContainer(
@@ -408,18 +410,21 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     id,
   )
 
+  const target = tabConfigs[0].layout.find(item => item.i == id.toString())
+  
   if (isOutside && !layout.find(item => item.i === sub_dropId)) {
     layout.push({
       x: (layout.length * 2) % colNum.value,
       y: layout.length + colNum.value,
-      w: 20,
-      h: 10,
+      w: 10,
+      h: 5,
       i: sub_dropId,
       static: false,
       container: false,
     })
   }
-
+  
+  const item_drop = gridLayout_sub.value[0].getItem(id.toString())
   const index = layout.findIndex(item => item.i === sub_dropId)
 
   await nextTick()
@@ -432,24 +437,31 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
       item.wrapper.style.display = 'none'
     } catch (e) {}
 
-    Object.assign(item.state, {
-      top: 0,
-      left: 0,
-    })
-    const newPos = item.calcXY(0, 0)
+    const scrollTop = parent?.scrollTop || 0
+    const top = clientY - parentRect.top + scrollTop
+    const left = clientX - parentRect.left
 
+    console.log('top, left', top, left)
+
+    Object.assign(item.state, {
+      top,
+      left,
+    })
+    const newPos = item.calcXY(top, left)
+    console.log('newPos', newPos)
     if (isOutside) {
-      gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
-      dragItem.i = id.toString()
+      gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
+      if (item_drop.state.isDragging) {
+        gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
+      }
       dragItem.x = layout[index].x
       dragItem.y = layout[index].y
-      dragItem.w = item.w
-      dragItem.h = item.h
-      await nextTick()
-      compact(layout, false)
+      dragItem.w = target!.w
+      dragItem.h = target!.h
+      dragItem.i = id.toString()
     } else {
-      gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
-      layout = layout.filter(item => item.i !== sub_dropId)
+      // gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
+      // layout = layout.filter(item => item.i !== sub_dropId)
     }
   }
 }
@@ -464,37 +476,83 @@ function checkIfOutsideParentContainer(
   parentBottom: number, 
   itemId: string | number,
 ) {
-  const isOutsideLeft = clientX < parentLeft
-  const isOutsideRight = clientX > parentRight
-  const isOutsideTop = clientY < parentTop
-  const isOutsideBottom = clientY > parentBottom
+  const isOutsideLeft = clientX <= parentLeft
+  const isOutsideRight = clientX >= parentRight
+  const isOutsideTop = clientY <= parentTop
+  const isOutsideBottom = clientY >= parentBottom
   
   const isOutside = isOutsideLeft || isOutsideRight || isOutsideTop || isOutsideBottom
   
-  if (isOutside) {
-    console.log(`🚨 元素 ${itemId} 超出父级容器边界:`)
+  // if (isOutside) {
+  //   console.log(`🚨 元素 ${itemId} 超出父级容器边界:`)
     
-    if (isOutsideLeft) {
-      console.log(`   ❌ 超出左边界: ${clientX} < ${parentLeft} (超出 ${parentLeft - clientX}px)`)
-    }
-    if (isOutsideRight) {
-      console.log(`   ❌ 超出右边界: ${clientX} > ${parentRight} (超出 ${clientX - parentRight}px)`)
-    }
-    if (isOutsideTop) {
-      console.log(`   ❌ 超出上边界: ${clientY} < ${parentTop} (超出 ${parentTop - clientY}px)`)
-    }
-    if (isOutsideBottom) {
-      console.log(`   ❌ 超出下边界: ${clientY} > ${parentBottom} (超出 ${clientY - parentBottom}px)`)
-    }    
-  } else {
-    console.log(`✅ 元素 ${itemId} 在父级容器内: (${clientX}, ${clientY})`)
-  }
+  //   if (isOutsideLeft) {
+  //     console.log(`   ❌ 超出左边界: ${clientX} < ${parentLeft} (超出 ${parentLeft - clientX}px)`)
+  //   }
+  //   if (isOutsideRight) {
+  //     console.log(`   ❌ 超出右边界: ${clientX} > ${parentRight} (超出 ${clientX - parentRight}px)`)
+  //   }
+  //   if (isOutsideTop) {
+  //     console.log(`   ❌ 超出上边界: ${clientY} < ${parentTop} (超出 ${parentTop - clientY}px)`)
+  //   }
+  //   if (isOutsideBottom) {
+  //     console.log(`   ❌ 超出下边界: ${clientY} > ${parentBottom} (超出 ${clientY - parentBottom}px)`)
+  //   }    
+  // } else {
+  //   console.log(`✅ 元素 ${itemId} 在父级容器内: (${clientX}, ${clientY}), ${parentLeft}, ${parentRight}, ${parentTop}, ${parentBottom}`)
+  // }
   
   return isOutside
 }
 
-function handleSubItemMoved(id: string | number, newX: number, newY: number) {
+async function handleSubItemMoved(id: string | number, newX: number, newY: number, evt: any) {
   console.log('handleSubItemMoved', id, newX, newY)
+  const { clientX, clientY } = evt
+  const offsetParent = ((evt.target as HTMLElement)?.offsetParent as any) || document.body
+  const offsetParentRect = offsetParent.getBoundingClientRect()
+  const parent = wrapper.value as any
+  const parentRect = parent.getBoundingClientRect()
+
+  // 使用基础边界检测
+  const isOutside = checkIfOutsideParentContainer(
+    clientX,
+    clientY,
+    offsetParentRect.left, 
+    offsetParentRect.top, 
+    offsetParentRect.left + offsetParent.clientWidth, 
+    offsetParentRect.top + offsetParent.clientHeight + offsetParent.scrollTop, 
+    id,
+  )
+  if (isOutside) {
+    gridLayout.value.dragEvent('dragend', sub_dropId, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+    layout = layout.filter(item => item.i !== sub_dropId)
+  } else {
+    return
+  }
+
+  layout.push({
+    x: dragItem.x,
+    y: dragItem.y,
+    w: dragItem.w,
+    h: dragItem.h,
+    i: dragItem.i,
+    static: false,
+    container: false,
+  })
+  
+  await nextTick()
+  gridLayout.value.dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+  
+  const item = gridLayout.value.getItem(sub_dropId)
+
+  const index = tabConfigs[0].layout.findIndex(layoutItem => layoutItem.i == id)
+  tabConfigs[0].layout.splice(index, 1)
+    
+  if (!item) return
+    
+  try {
+    item.wrapper.style.display = ''
+  } catch (e) {}
 }
 </script>
 
@@ -547,7 +605,7 @@ function handleSubItemMoved(id: string | number, newX: number, newY: number) {
               <GridLayout
                 ref="gridLayout_sub"
                 :layout="tabConfig.layout"
-                :row-height="gridItemRowHeight(tabConfig.layout)"
+                :row-height="20"
                 :col-num="colNum"
                 :margin="[2, 2]"
                 :responsive="false"
@@ -695,6 +753,13 @@ function handleSubItemMoved(id: string | number, newX: number, newY: number) {
   width: 100%;
   height: 100%;
   overflow-y: auto;
+}
+
+/** 非常重要否则拖拽出问题 */
+:deep(.nested-grid-layout) {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
 }
 
 /* 容器内的 tabs 样式 */

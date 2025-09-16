@@ -493,12 +493,12 @@ function handleResize(event: MouseEvent & { edges: any }) {
 
 function handleDrag(event: MouseEvent) {
   if (props.static || state.isResizing) return
-
+  
   const type = event.type
   if ((type === 'dragstart' && state.isDragging) || (type !== 'dragstart' && !state.isDragging)) {
     return
   }
-
+  
   const position = getControlPosition(event)
 
   // Get the current drag point from the event. This is used as the offset.
@@ -593,11 +593,16 @@ function handleDrag(event: MouseEvent) {
   lastX = x
   lastY = y
 
-  if (innerX !== pos.x || innerY !== pos.y) {
-    emit('move', props.i, pos.x, pos.y, event)
-  }
-  if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
-    emit('moved', props.i, pos.x, pos.y)
+  // if (innerX !== pos.x || innerY !== pos.y) {
+  //   emit('move', props.i, pos.x, pos.y, event)
+  // }
+  emit('move', props.i, pos.x, pos.y, event)
+  // if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
+  //   console.log('yuan-drag', props.i, event.clientX, event.clientY)
+  //   emit('moved', props.i, pos.x, pos.y, event)
+  // }
+  if (event.type === 'dragend') {
+    emit('moved', props.i, pos.x, pos.y, event)
   }
   emitter.emit('dragEvent', event.type, props.i, pos.x, pos.y, innerH, innerW)
 }
