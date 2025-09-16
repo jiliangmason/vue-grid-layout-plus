@@ -23,7 +23,7 @@ const nestedLayout2 = reactive([
   { x: 20, y: 20, w: 20, h: 10, i: 'n2-5' },
 ])
 
-const layout = reactive([
+let layout = reactive([
   { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
   { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
   // { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
@@ -268,35 +268,18 @@ function getPositionForNewItem(newItem: any, layoutData: any) {
 // 动态计算网格行高的函数
 function calculateGridRowHeight(layoutData: any[], baseHeight = 30, margin = 2) {
   if (layoutData.length === 0) return baseHeight
+  
   const maxH = Math.max(...layoutData.map(item => item.h))
+  
+  // 防止除零错误
+  if (maxH <= 1) return baseHeight
+  
   // 基础高度 + 平均间距
-  console.log('calculateGridRowHeight', baseHeight + (margin * (maxH - 1)) / maxH)
-  return baseHeight + (margin * (maxH - 1)) / maxH
-}
-
-// 计算子 GridLayout 的 row-height，使其刚好包含所有元素
-function calculateNestedRowHeight(nestedLayout: any[], containerHeight = 30, margin: [number, number] = [2, 2]) {
-  if (!nestedLayout || nestedLayout.length === 0) {
-    return 20 // 默认行高
-  }
-
-  // 找到所有元素的最大 y 位置
-  const maxY = Math.max(...nestedLayout.map(item => item.y + item.h))
+  const averageMargin = (margin * (maxH - 1)) / maxH
+  const calculatedHeight = baseHeight + averageMargin
   
-  // 计算总高度（包括所有行和间距）
-  const totalHeight = maxY * 20 + (maxY - 1) * margin[1] // 假设基础行高为20
-  
-  // 如果容器高度已知，计算每行的平均高度
-  if (containerHeight > 0) {
-    // 计算每行应该的高度，使总高度刚好等于容器高度
-    const availableHeight = containerHeight - margin[1] * 2 // 减去上下边距
-    const calculatedRowHeight = Math.max(10, availableHeight / maxY) // 最小行高为10
-    
-    return Math.round(calculatedRowHeight)
-  }
-  
-  // 如果没有容器高度，使用默认计算
-  return 20
+  // 设置合理范围
+  return Math.max(15, Math.min(60, calculatedHeight))
 }
 
 // 处理 GridItem 的拖拽事件
@@ -406,8 +389,10 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
   })
 }
 
+const sub_dropId = 'sub_dropId'
+
 // 处理子组件的拖拽事件
-function handleSubItemMove(id: string | number, newX: number, newY: number, evt: any) {
+async function handleSubItemMove(id: string | number, newX: number, newY: number, evt: any) {
   const { clientX, clientY } = evt
   const offsetParent = (evt.target as HTMLElement)?.offsetParent || document.body
   const offsetParentRect = offsetParent.getBoundingClientRect()
@@ -422,6 +407,51 @@ function handleSubItemMove(id: string | number, newX: number, newY: number, evt:
     offsetParentRect.top + offsetParent.clientHeight + offsetParent.scrollTop, 
     id,
   )
+
+  if (isOutside && !layout.find(item => item.i === sub_dropId)) {
+    layout.push({
+      x: (layout.length * 2) % colNum.value,
+      y: layout.length + colNum.value,
+      w: 20,
+      h: 10,
+      i: sub_dropId,
+      static: false,
+      container: false,
+    })
+  }
+
+  const index = layout.findIndex(item => item.i === sub_dropId)
+
+  await nextTick()
+  if (index > -1) {
+    const item = gridLayout.value.getItem(sub_dropId)
+
+    if (!item) return
+
+    try {
+      item.wrapper.style.display = 'none'
+    } catch (e) {}
+
+    Object.assign(item.state, {
+      top: 0,
+      left: 0,
+    })
+    const newPos = item.calcXY(0, 0)
+
+    if (isOutside) {
+      gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
+      dragItem.i = id.toString()
+      dragItem.x = layout[index].x
+      dragItem.y = layout[index].y
+      dragItem.w = item.w
+      dragItem.h = item.h
+      await nextTick()
+      compact(layout, false)
+    } else {
+      gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
+      layout = layout.filter(item => item.i !== sub_dropId)
+    }
+  }
 }
 
 // 检查是否超出父级容器的函数
