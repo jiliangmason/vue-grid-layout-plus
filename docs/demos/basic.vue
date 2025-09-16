@@ -390,6 +390,7 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
 }
 
 const sub_dropId = 'sub_dropId'
+const dragItem1 = { x: 0, y: 0, w: 20, h: 10, i: '' }
 
 // 处理子组件的拖拽事件
 async function handleSubItemMove(id: string | number, newX: number, newY: number, evt: any) {
@@ -441,27 +442,26 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     const top = clientY - parentRect.top + scrollTop
     const left = clientX - parentRect.left
 
-    console.log('top, left', top, left)
-
     Object.assign(item.state, {
       top,
       left,
     })
     const newPos = item.calcXY(top, left)
-    console.log('newPos', newPos)
     if (isOutside) {
-      gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
-      if (item_drop.state.isDragging) {
-        gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
-      }
-      dragItem.x = layout[index].x
-      dragItem.y = layout[index].y
-      dragItem.w = target!.w
-      dragItem.h = target!.h
-      dragItem.i = id.toString()
+      gridLayout.value.dragEvent('dragmove', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
+      // if (item_drop.state.isDragging) {
+      //   gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
+      // }
+      dragItem1.x = layout[index].x
+      dragItem1.y = layout[index].y
+      dragItem1.w = target!.w
+      dragItem1.h = target!.h
+      dragItem1.i = id.toString()
+      
+      console.log('newPos', layout)
     } else {
-      // gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
-      // layout = layout.filter(item => item.i !== sub_dropId)
+      gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
+      layout = layout.filter(item => item.i !== sub_dropId)
     }
   }
 }
@@ -510,8 +510,6 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
   const { clientX, clientY } = evt
   const offsetParent = ((evt.target as HTMLElement)?.offsetParent as any) || document.body
   const offsetParentRect = offsetParent.getBoundingClientRect()
-  const parent = wrapper.value as any
-  const parentRect = parent.getBoundingClientRect()
 
   // 使用基础边界检测
   const isOutside = checkIfOutsideParentContainer(
@@ -524,24 +522,24 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
     id,
   )
   if (isOutside) {
-    gridLayout.value.dragEvent('dragend', sub_dropId, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
-    layout = layout.filter(item => item.i !== sub_dropId)
-  } else {
-    return
+    gridLayout.value.dragEvent('dragend', sub_dropId, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w)
   }
-
+    
+  layout = layout.filter(item => item.i !== sub_dropId)
   layout.push({
-    x: dragItem.x,
-    y: dragItem.y,
-    w: dragItem.w,
-    h: dragItem.h,
-    i: dragItem.i,
+    x: dragItem1.x,
+    y: dragItem1.y,
+    w: dragItem1.w,
+    h: dragItem1.h,
+    i: dragItem1.i,
     static: false,
     container: false,
   })
-  
+
   await nextTick()
-  gridLayout.value.dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+  
+  console.log('end+++++++', layout)
+  gridLayout.value.dragEvent('dragend', dragItem1.i, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w)
   
   const item = gridLayout.value.getItem(sub_dropId)
 
@@ -570,7 +568,7 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
   <div ref="wrapper">
     <GridLayout
       ref="gridLayout"
-      v-model:layout="layout"
+      :layout="layout"
       :row-height="gridItemRowHeight(layout)"
       :col-num="colNum"
       :responsive="false"

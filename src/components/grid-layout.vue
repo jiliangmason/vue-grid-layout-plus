@@ -183,6 +183,7 @@ watch(
   () => [props.layout, props.layout.length],
   () => {
     currentLayout.value = props.layout
+    console.log('watch+++++++', currentLayout.value, props.layout)
     layoutUpdate()
   },
 )
@@ -324,6 +325,7 @@ function dragEvent(
   w: number,
 ) {
   let l = getLayoutItem(currentLayout.value, id)!
+  console.log('moveElement+++++', eventName, id, l, currentLayout.value)
 
   // GetLayoutItem sometimes returns null object
   if (isNull(l)) {
@@ -357,7 +359,6 @@ function dragEvent(
       state.isDragging = false
     })
   }
-
   // Move the element to the dragged location.
   currentLayout.value = moveElement(currentLayout.value, l, x, y, true, props.preventCollision)
 
