@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 
 import { createEventEmitter, throttle } from '@vexip-ui/utils'
 import { compact, getFirstCollision } from '../../src/helpers/common'
+import { getControlPosition } from '../../src/helpers/draggable'
 
 // 嵌套布局数据
 const nestedLayout1 = reactive([
@@ -25,7 +26,7 @@ const nestedLayout2 = reactive([
 const layout = reactive([
   { x: 0, y: 0, w: 20, h: 10, i: '0', static: false },
   { x: 20, y: 0, w: 20, h: 10, i: '1', static: false },
-  { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
+  // { x: 40, y: 0, w: 20, h: 10, i: '2', static: false },
   // { x: 60, y: 0, w: 20, h: 10, i: '3', static: false },
   // { x: 8, y: 0, w: 2, h: 3, i: '4', static: false },
   // { x: 10, y: 0, w: 2, h: 3, i: '5', static: false },
@@ -45,8 +46,8 @@ const layout = reactive([
   // { x: 2, y: 6, w: 2, h: 2, i: '19', static: false },
   // 添加容器元素
   {
-    x: 0,
-    y: 10,
+    x: 60,
+    y: 0,
     w: 20,
     h: 10,
     i: 'container1',
@@ -79,6 +80,12 @@ const tabConfigs = reactive([
     layout: nestedLayout2,
   },
 ])
+
+const gridItemRowHeight = computed(() => {
+  return function (layoutData: any[], baseHeight = 30, margin = 2) {
+    return calculateGridRowHeight(layoutData, baseHeight, margin)
+  }
+})
 
 
 // 动态调整容器尺寸
@@ -263,23 +270,34 @@ function calculateGridRowHeight(layoutData: any[], baseHeight = 30, margin = 2) 
   if (layoutData.length === 0) return baseHeight
   const maxH = Math.max(...layoutData.map(item => item.h))
   // 基础高度 + 平均间距
+  console.log('calculateGridRowHeight', baseHeight + (margin * (maxH - 1)) / maxH)
   return baseHeight + (margin * (maxH - 1)) / maxH
 }
 
-// 支持传参的网格行高计算函数
-function gridItemRowHeight(layoutData = layout, baseHeight = 30, margin = 2) {
-  return computed(() => calculateGridRowHeight(layoutData, baseHeight, margin))
+// 计算子 GridLayout 的 row-height，使其刚好包含所有元素
+function calculateNestedRowHeight(nestedLayout: any[], containerHeight = 30, margin: [number, number] = [2, 2]) {
+  if (!nestedLayout || nestedLayout.length === 0) {
+    return 20 // 默认行高
+  }
+
+  // 找到所有元素的最大 y 位置
+  const maxY = Math.max(...nestedLayout.map(item => item.y + item.h))
+  
+  // 计算总高度（包括所有行和间距）
+  const totalHeight = maxY * 20 + (maxY - 1) * margin[1] // 假设基础行高为20
+  
+  // 如果容器高度已知，计算每行的平均高度
+  if (containerHeight > 0) {
+    // 计算每行应该的高度，使总高度刚好等于容器高度
+    const availableHeight = containerHeight - margin[1] * 2 // 减去上下边距
+    const calculatedRowHeight = Math.max(10, availableHeight / maxY) // 最小行高为10
+    
+    return Math.round(calculatedRowHeight)
+  }
+  
+  // 如果没有容器高度，使用默认计算
+  return 20
 }
-
-// function collides(l1: any, id: string, newX: number, newY: number): boolean {
-//   if (l1.id === id) return false // same element
-//   if (l1.x + l1.w <= newX) return false // l1 is left of l2
-//   if (l1.x >= l2.x + l2.w) return false // l1 is right of l2
-//   if (l1.y + l1.h <= l2.y) return false // l1 is above l2
-//   if (l1.y >= l2.y + l2.h) return false // l1 is below l2
-//   return true // boxes overlap
-// }
-
 
 // 处理 GridItem 的拖拽事件
 async function handleItemMove(id: string | number, newX: number, newY: number, evt: any) {  
@@ -317,12 +335,13 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
     
     const left = evt.clientX - parentRect.left
     const top = evt.clientY - parentRect.top + gridLayout_sub.value[0].wrapper.scrollTop
+    
     Object.assign(item_drop.state, {
       top,
       left,
     })
     const newPos = item_drop.calcXY(top, left)
-    console.log('position-collision', top, left, newPos)
+    // console.log('position-collision', top, left, newPos)
 
     if (collision) {
       gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, item.h, item.w)
@@ -387,22 +406,66 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
   })
 }
 
-const mouseAt = { x: -1, y: -1 }
+// 处理子组件的拖拽事件
+function handleSubItemMove(id: string | number, newX: number, newY: number, evt: any) {
+  const { clientX, clientY } = evt
+  const offsetParent = (evt.target as HTMLElement)?.offsetParent || document.body
+  const offsetParentRect = offsetParent.getBoundingClientRect()
 
-function syncMousePosition(event: MouseEvent) {
-  mouseAt.x = event.clientX
-  mouseAt.y = event.clientY
+  // 使用基础边界检测
+  const isOutside = checkIfOutsideParentContainer(
+    clientX,
+    clientY,
+    offsetParentRect.left, 
+    offsetParentRect.top, 
+    offsetParentRect.left + offsetParent.clientWidth, 
+    offsetParentRect.top + offsetParent.clientHeight + offsetParent.scrollTop, 
+    id,
+  )
 }
 
-onMounted(() => {
-  document.addEventListener('dragover', syncMousePosition)
-})
+// 检查是否超出父级容器的函数
+function checkIfOutsideParentContainer(
+  clientX: number, 
+  clientY: number, 
+  parentLeft: number, 
+  parentTop: number, 
+  parentRight: number, 
+  parentBottom: number, 
+  itemId: string | number,
+) {
+  const isOutsideLeft = clientX < parentLeft
+  const isOutsideRight = clientX > parentRight
+  const isOutsideTop = clientY < parentTop
+  const isOutsideBottom = clientY > parentBottom
+  
+  const isOutside = isOutsideLeft || isOutsideRight || isOutsideTop || isOutsideBottom
+  
+  if (isOutside) {
+    console.log(`🚨 元素 ${itemId} 超出父级容器边界:`)
+    
+    if (isOutsideLeft) {
+      console.log(`   ❌ 超出左边界: ${clientX} < ${parentLeft} (超出 ${parentLeft - clientX}px)`)
+    }
+    if (isOutsideRight) {
+      console.log(`   ❌ 超出右边界: ${clientX} > ${parentRight} (超出 ${clientX - parentRight}px)`)
+    }
+    if (isOutsideTop) {
+      console.log(`   ❌ 超出上边界: ${clientY} < ${parentTop} (超出 ${parentTop - clientY}px)`)
+    }
+    if (isOutsideBottom) {
+      console.log(`   ❌ 超出下边界: ${clientY} > ${parentBottom} (超出 ${clientY - parentBottom}px)`)
+    }    
+  } else {
+    console.log(`✅ 元素 ${itemId} 在父级容器内: (${clientX}, ${clientY})`)
+  }
+  
+  return isOutside
+}
 
-onBeforeUnmount(() => {
-  document.removeEventListener('dragover', syncMousePosition)
-})
-
-
+function handleSubItemMoved(id: string | number, newX: number, newY: number) {
+  console.log('handleSubItemMoved', id, newX, newY)
+}
 </script>
 
 <template>
@@ -454,7 +517,7 @@ onBeforeUnmount(() => {
               <GridLayout
                 ref="gridLayout_sub"
                 :layout="tabConfig.layout"
-                :row-height="gridItemRowHeight(tabConfig.layout as any[], item.h, 2)"
+                :row-height="gridItemRowHeight(tabConfig.layout)"
                 :col-num="colNum"
                 :margin="[2, 2]"
                 :responsive="false"
@@ -462,9 +525,18 @@ onBeforeUnmount(() => {
                 :is-draggable="true"
                 :is-resizable="true"
                 class="nested-grid-layout"
-                @layout-updated="() => adjustContainerSize(item)"
               >
-                <template #item="{ item: nestedItem }">
+                <grid-item
+                  v-for="nestedItem in tabConfig.layout"
+                  :key="nestedItem.i"
+                  :i="nestedItem.i"
+                  :x="nestedItem.x"
+                  :y="nestedItem.y"
+                  :w="nestedItem.w"
+                  :h="nestedItem.h"
+                  @move="handleSubItemMove"
+                  @moved="handleSubItemMoved"
+                >
                   <div
                     class="grid-item-content"
                     :class="{ selected: selectedItemId === nestedItem.i }"
@@ -472,7 +544,7 @@ onBeforeUnmount(() => {
                   >
                     <span class="text">{{ nestedItem.i }}</span>
                   </div>
-                </template>
+                </grid-item>
               </GridLayout>
             </el-tab-pane>
           </el-tabs>
@@ -615,14 +687,6 @@ onBeforeUnmount(() => {
 :deep(.container-tabs .el-tab-pane) {
   height: 100%;
   overflow: auto;
-}
-
-
-/* 嵌套布局样式 */
-:deep(.nested-grid-layout) {
-  position: relative;
-  min-width: 100%;
-  min-height: 100%;
 }
 
 .grid-item-content {
