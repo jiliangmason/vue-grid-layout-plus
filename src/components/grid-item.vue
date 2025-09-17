@@ -531,6 +531,7 @@ function handleDrag(event: MouseEvent) {
         newPosition.left = cLeft - pLeft
       }
       newPosition.top = cTop - pTop
+      console.log('yuan-drag', props.i, type, newPosition, target, target.offsetParent)
       state.dragging = newPosition
       state.isDragging = true
       break
@@ -593,17 +594,17 @@ function handleDrag(event: MouseEvent) {
   lastX = x
   lastY = y
 
-  // if (innerX !== pos.x || innerY !== pos.y) {
-  //   emit('move', props.i, pos.x, pos.y, event)
-  // }
-  emit('move', props.i, pos.x, pos.y, event)
-  // if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
-  //   console.log('yuan-drag', props.i, event.clientX, event.clientY)
-  //   emit('moved', props.i, pos.x, pos.y, event)
-  // }
-  if (event.type === 'dragend') {
+  if (innerX !== pos.x || innerY !== pos.y) {
+    emit('move', props.i, pos.x, pos.y, event)
+  }
+  // emit('move', props.i, pos.x, pos.y, event)
+  if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
+    console.log('yuan-drag', props.i, event.clientX, event.clientY)
     emit('moved', props.i, pos.x, pos.y, event)
   }
+  // if (event.type === 'dragend') {
+  //   emit('moved', props.i, pos.x, pos.y, event)
+  // }
   emitter.emit('dragEvent', event.type, props.i, pos.x, pos.y, innerH, innerW)
 }
 

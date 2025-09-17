@@ -105,13 +105,6 @@ function generateRandomId(): string {
   return id.toString()
 }
 
-function addItem() {
-  const currentTab = tabConfigs.find(tab => tab.name === activeTab.value)
-  if (currentTab) {
-    insertNewItem(currentTab.layout)
-  }
-}
-
 // 添加新的 tab
 function addTab() {
   const newTabName = `layout${tabConfigs.length + 1}`
@@ -146,21 +139,34 @@ function removeTab(tabName: string) {
   }
 }
 
-function insertNewItem(layoutData: any) {
-  const id = generateRandomId()
-  const target = layoutData.find((item: any) => item.i === selectedItemId.value)
+function moveComponent() {
+  const currentTab = tabConfigs.find(tab => tab.name === activeTab.value)
+  if (currentTab) {
+    layoutMove(currentTab.layout, layout)
+  }
+}
+
+function layoutMove(fromlayoutData: any, toLayoutData: any) {
+  if (!selectedItemId.value) {
+    alert('请先选择组件')
+    return
+  }
+  const id = selectedItemId.value
+  const target = fromlayoutData.find((item: any) => item.i === selectedItemId.value)
+  const targetIdx = fromlayoutData.findIndex((item: any) => item.i === selectedItemId.value)
+  const parentTarget = toLayoutData.find((item: any) => item.i === 'container1') // 写死容器组件id
   let currentC = {} as any
   if (target) {
     currentC = {
-      x: target.x,
-      y: target.y,
-      w: 20,
-      h: 10,
+      x: parentTarget.x,
+      y: parentTarget.y,
+      w: target.w,
+      h: target.h,
       i: id,
     }
 
     const overlappingCards = []
-    for (const obj of layoutData) {
+    for (const obj of toLayoutData) {
       if (
         obj.x < currentC.x + currentC.w &&
         obj.x + obj.w > currentC.x &&
@@ -171,15 +177,17 @@ function insertNewItem(layoutData: any) {
       }
     }
 
-    const targetOverlappingCards = overlappingCards.filter(item => item.x > target.x + target.w)
+    const targetOverlappingCards = overlappingCards.filter(item => item.x > parentTarget.x + parentTarget.w)
     const maxY = targetOverlappingCards.reduce((max, item) => {
       return Math.max(max, item.y + item.h)
     }, 0)
 
-    currentC.x = target.x
+    currentC.x = parentTarget.x
     currentC.y = maxY
 
-    layoutData.push(currentC)
+    toLayoutData.push(currentC)
+    fromlayoutData.splice(targetIdx, 1)
+    selectedItemId.value = null
   }
 }
 
@@ -446,9 +454,10 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
       top,
       left,
     })
+    console.log('yuan-drag111', sub_dropId, clientY, clientX)
     const newPos = item.calcXY(top, left)
     if (isOutside) {
-      gridLayout.value.dragEvent('dragmove', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
+      gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
       // if (item_drop.state.isDragging) {
       //   gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
       // }
@@ -557,8 +566,8 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
 <template>
   <div class="control-panel">
     <div class="button-group">
-      <button type="button" @click="addItem">
-        添加组件
+      <button type="button" @click="moveComponent">
+        移出组件
       </button>
       <button type="button" @click="addTab">
         添加布局
@@ -620,8 +629,6 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
                   :y="nestedItem.y"
                   :w="nestedItem.w"
                   :h="nestedItem.h"
-                  @move="handleSubItemMove"
-                  @moved="handleSubItemMoved"
                 >
                   <div
                     class="grid-item-content"
@@ -756,8 +763,8 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
 /** 非常重要否则拖拽出问题 */
 :deep(.nested-grid-layout) {
   position: relative;
-  min-width: 100%;
   min-height: 100%;
+  overflow: hidden;
 }
 
 /* 容器内的 tabs 样式 */

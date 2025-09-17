@@ -31,8 +31,6 @@ import {
   getColsFromBreakpoint,
 } from '../helpers/responsive'
 
-import { wrap } from 'module'
-
 import type { Breakpoint, Layout, LayoutInstance } from '../helpers/types'
 import type { GridLayoutProps } from './types'
 
@@ -183,10 +181,10 @@ watch(
   () => [props.layout, props.layout.length],
   () => {
     currentLayout.value = props.layout
-    console.log('watch+++++++', currentLayout.value, props.layout)
     layoutUpdate()
   },
 )
+
 watch(
   () => props.colNum,
   val => {
