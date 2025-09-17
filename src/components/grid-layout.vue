@@ -321,15 +321,18 @@ function dragEvent(
   y: number,
   h: number,
   w: number,
+  layout?: any,
 ) {
+  if (layout) {
+    currentLayout.value = layout
+  }
   let l = getLayoutItem(currentLayout.value, id)!
-  console.log('moveElement+++++', eventName, id, l, currentLayout.value)
-
+  
   // GetLayoutItem sometimes returns null object
   if (isNull(l)) {
     l = { h: 0, w: 0, x: 0, y: 0, i: '' }
   }
-
+  
   if (eventName === 'dragstart' && !props.verticalCompact) {
     positionsBeforeDrag = currentLayout.value.reduce(
       (result, { i, x, y }) => ({
@@ -353,6 +356,7 @@ function dragEvent(
 
     emitter.emit('updateWidth', state.width)
   } else {
+    console.log('moveElement+++++', eventName, id, l, currentLayout.value, state.placeholder)
     nextTick(() => {
       state.isDragging = false
     })

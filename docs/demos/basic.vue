@@ -6,14 +6,14 @@ import { compact, getFirstCollision } from '../../src/helpers/common'
 import { getControlPosition } from '../../src/helpers/draggable'
 
 // 嵌套布局数据
-const nestedLayout1 = reactive([
+const nestedLayout1 = [
   { x: 0, y: 0, w: 20, h: 10, i: 'n1-1' },
   { x: 20, y: 0, w: 20, h: 10, i: 'n1-2' },
   { x: 0, y: 10, w: 40, h: 10, i: 'n1-3' },
   { x: 0, y: 20, w: 20, h: 10, i: 'n1-4' },
   { x: 20, y: 20, w: 20, h: 10, i: 'n1-5' },
   { x: 0, y: 30, w: 40, h: 10, i: 'n1-6' },
-])
+]
 
 const nestedLayout2 = reactive([
   { x: 0, y: 0, w: 20, h: 10, i: 'n2-1' },
@@ -292,6 +292,7 @@ function calculateGridRowHeight(layoutData: any[], baseHeight = 30, margin = 2) 
 
 // 处理 GridItem 的拖拽事件
 async function handleItemMove(id: string | number, newX: number, newY: number, evt: any) {  
+  // console.log('peng-drag', newX, newY)
   // 获取当前拖拽的元素
   const item = layout.find(layoutItem => layoutItem.i === id)
   if (!item || item.container) return
@@ -344,8 +345,8 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
       dragItem.y = tabConfigs[0].layout[index].y
       dragItem.w = item.w
       dragItem.h = item.h
-      await nextTick()
-      compact(tabConfigs[0].layout, false)
+      // await nextTick()
+      // compact(tabConfigs[0].layout, false)
     } else {
       gridLayout_sub.value[0].dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
       tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
@@ -380,6 +381,7 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
     h: dragItem.h,
     i: dragItem.i,
   })
+  // gridLayout_sub.value[0].layoutUpdate()
 
   nextTick(() => {
     gridLayout_sub.value[0].dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
@@ -388,7 +390,8 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
 
     const index = layout.findIndex(layoutItem => layoutItem.i === id)
     layout.splice(index, 1)
-    
+    gridLayout.value.layoutUpdate()
+
     if (!item_drop) return
     
     try {
@@ -425,8 +428,8 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     layout.push({
       x: (layout.length * 2) % colNum.value,
       y: layout.length + colNum.value,
-      w: 10,
-      h: 5,
+      w: target!.w,
+      h: target!.h,
       i: sub_dropId,
       static: false,
       container: false,
@@ -454,20 +457,18 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
       top,
       left,
     })
-    console.log('yuan-drag111', sub_dropId, clientY, clientX)
+    // console.log('yuan-drag111', sub_dropId, clientY, clientX)
     const newPos = item.calcXY(top, left)
     if (isOutside) {
       gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
-      // if (item_drop.state.isDragging) {
-      //   gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
-      // }
+      if (item_drop.state.isDragging) {
+        gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
+      }
       dragItem1.x = layout[index].x
       dragItem1.y = layout[index].y
       dragItem1.w = target!.w
       dragItem1.h = target!.h
-      dragItem1.i = id.toString()
-      
-      console.log('newPos', layout)
+      dragItem1.i = id.toString()      
     } else {
       gridLayout.value.dragEvent('dragend', sub_dropId, newPos.x, newPos.y, dragItem.h, dragItem.w)
       layout = layout.filter(item => item.i !== sub_dropId)
@@ -532,9 +533,12 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
   )
   if (isOutside) {
     gridLayout.value.dragEvent('dragend', sub_dropId, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w)
+  } else {
+    return
   }
     
   layout = layout.filter(item => item.i !== sub_dropId)
+  await nextTick()
   layout.push({
     x: dragItem1.x,
     y: dragItem1.y,
@@ -544,22 +548,20 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
     static: false,
     container: false,
   })
-
-  await nextTick()
+    
+  gridLayout.value.dragEvent('dragend', dragItem1.i, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w, layout)
   
-  console.log('end+++++++', layout)
-  gridLayout.value.dragEvent('dragend', dragItem1.i, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w)
   
-  const item = gridLayout.value.getItem(sub_dropId)
-
   const index = tabConfigs[0].layout.findIndex(layoutItem => layoutItem.i == id)
   tabConfigs[0].layout.splice(index, 1)
-    
+  
+  const item = gridLayout.value.getItem(sub_dropId)
   if (!item) return
     
   try {
     item.wrapper.style.display = ''
   } catch (e) {}
+
 }
 </script>
 
@@ -629,6 +631,8 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
                   :y="nestedItem.y"
                   :w="nestedItem.w"
                   :h="nestedItem.h"
+                  @move="handleSubItemMove"
+                  @moved="handleSubItemMoved"
                 >
                   <div
                     class="grid-item-content"
