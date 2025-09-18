@@ -250,7 +250,7 @@ provide(
 )
 provide(EMITTER_KEY, emitter)
 
-defineExpose({ state, getItem, resizeEvent, dragEvent, layoutUpdate, wrapper })
+defineExpose({ state, wrapper, getItem, resizeEvent, dragEvent, layoutUpdate, fixedEvent })
 
 function increaseItem(item: any) {
   itemInstances.set(item.i, item)
@@ -509,6 +509,10 @@ function findDifference(layout: Layout, originalLayout: Layout) {
 
   // Combine the two arrays of unique entries#
   return uniqueResultOne.concat(uniqueResultTwo)
+}
+
+function fixedEvent(scrollTop: number) {
+  emitter.emit('fixed', scrollTop)
 }
 </script>
 

@@ -36,7 +36,6 @@ const props = withDefaults(defineProps<GridItemProps>(), {
   isBounded: undefined,
   static: false,
   fixed: false,
-  currentScroll: 0,
   minH: 1,
   minW: 1,
   maxH: Infinity,
@@ -85,6 +84,7 @@ const state = reactive({
   },
   style: {} as Record<string, string>,
   rtl: false,
+  scrollTop: 0,
 })
 
 let dragEventSet = false
@@ -161,6 +161,10 @@ function setColNum(colNum: number) {
   state.cols = Math.floor(colNum)
 }
 
+function fixedHandler(scrollTop: number) {
+  state.scrollTop = scrollTop
+}
+
 layout.increaseItem(instance)
 
 onBeforeMount(() => {
@@ -215,6 +219,7 @@ onMounted(() => {
   emitter.on('setMaxRows', setMaxRowsHandler)
   emitter.on('directionchange', directionchangeHandler)
   emitter.on('setColNum', setColNum)
+  emitter.on('fixed', fixedHandler)
 })
 
 onBeforeUnmount(() => {
@@ -228,6 +233,7 @@ onBeforeUnmount(() => {
   emitter.off('setMaxRows', setMaxRowsHandler)
   emitter.off('directionchange', directionchangeHandler)
   emitter.off('setColNum', setColNum)
+  emitter.off('fixed', fixedHandler)
 
   if (interactObj.value) {
     interactObj.value.unset()
@@ -242,24 +248,24 @@ defineExpose({ state, wrapper })
 const isAndroid =
   typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase().includes('android') : false
 
-const resizableAndNotStatic = computed(() => state.resizable && !props.static && !shouldBeFixed.value)
+const resizableAndNotStatic = computed(() => state.resizable && !props.static)
 const renderRtl = computed(() => (layout.isMirrored ? !state.rtl : state.rtl))
 const draggableOrResizableAndNotStatic = computed(() => {
-  return (state.draggable || state.resizable) && !props.static && !shouldBeFixed.value
+  return (state.draggable || state.resizable) && !props.static
 })
 
 // 计算是否应该固定到顶部
 const shouldBeFixed = computed(() => {
   // 只有 fixed=true 时才考虑滚动条件
   if (!props.fixed) return false
-  if (props.currentScroll === undefined) return false
+  if (state.scrollTop === undefined) return false
   
   // 计算当前元素的 top 位置
   const pos = calcPosition(props.x, props.y, props.w, props.h)
   const elementTop = pos.top
   
   // 如果滚动位置大于等于元素的 top 位置，则固定
-  return props.currentScroll >= elementTop
+  return state.scrollTop >= elementTop
 })
 
 const nh = useNameHelper('item')
@@ -296,7 +302,7 @@ watch(
   },
 )
 watch(
-  () => props.currentScroll,
+  () => state.scrollTop,
   () => {
     nextTickOnce(createStyle)
   },
@@ -404,7 +410,7 @@ function createStyle() {
   let fixedStyle = style 
   if (shouldBeFixed.value) {
     // 与顶部保持10px的距离，避免与顶部视觉上完全重叠
-    const top = props.currentScroll + 10
+    const top = state.scrollTop + 4
     if (state.useCssTransforms) {
       fixedStyle = setTransform(top, pos.left!, pos.width, pos.height)
       fixedStyle = {
@@ -434,7 +440,7 @@ function emitContainerResized() {
 }
 
 function handleResize(event: MouseEvent & { edges: any }) {
-  if (props.static || shouldBeFixed.value) return
+  if (props.static) return
 
   const type = event.type
   if (
@@ -530,7 +536,7 @@ function handleResize(event: MouseEvent & { edges: any }) {
 }
 
 function handleDrag(event: MouseEvent) {
-  if (props.static || shouldBeFixed.value || state.isResizing) return
+  if (props.static || state.isResizing) return
   
   const type = event.type
   if ((type === 'dragstart' && state.isDragging) || (type !== 'dragstart' && !state.isDragging)) {
@@ -767,7 +773,7 @@ function tryMakeDraggable() {
 
   if (!interactObj.value) return
 
-  if (state.draggable && !props.static && !shouldBeFixed.value) {
+  if (state.draggable && !props.static) {
     const opts = {
       ignoreFrom: props.dragIgnoreFrom,
       allowFrom: props.dragAllowFrom,
@@ -793,7 +799,7 @@ function tryMakeResizable() {
 
   if (!interactObj.value) return
 
-  if (state.resizable && !props.static && !shouldBeFixed.value) {
+  if (state.resizable && !props.static) {
     const maximum = calcPosition(0, 0, props.maxW, props.maxH)
     const minimum = calcPosition(0, 0, props.minW, props.minH)
 

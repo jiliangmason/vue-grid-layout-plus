@@ -130,10 +130,9 @@ function dragEnd() {
     item.wrapper.style.display = ''
   } catch (e) {}
 }
-const currentScroll = ref(0)
+
 const handleScroll = (evt: any) => {
-  console.log('scroll', evt.target.scrollTop)
-  currentScroll.value = evt.target.scrollTop
+  gridLayout.value?.fixedEvent(evt.target.scrollTop)
 }
 </script>
 
@@ -153,6 +152,7 @@ const handleScroll = (evt: any) => {
       v-model:layout="layout"
       :row-height="30"
       :use-css-transforms="true"
+      :vertical-compact="true"
     >
       <GridItem
         v-for="item in layout"
@@ -163,7 +163,6 @@ const handleScroll = (evt: any) => {
         :x="item.x"
         :y="item.y"
         :fixed="item.fixed"
-        :current-scroll="currentScroll"
       >
         <span class="text">{{ item.i }}</span>
       </GridItem>
