@@ -11,9 +11,9 @@ import type { GridLayout } from 'grid-layout-plus'
 const layout = ref([
   { x: 0, y: 0, w: 2, h: 2, i: '0', fixed: false },
   { x: 2, y: 0, w: 2, h: 4, i: '1', fixed: false },
-  { x: 4, y: 0, w: 2, h: 5, i: '2', fixed: true },
-  { x: 6, y: 0, w: 2, h: 3, i: '3', fixed: false },
-  { x: 8, y: 0, w: 2, h: 3, i: '4', fixed: false },
+  { x: 4, y: 0, w: 2, h: 5, i: '2', fixed: false },
+  { x: 6, y: 0, w: 2, h: 3, i: '3', fixed: true },
+  { x: 8, y: 0, w: 2, h: 3, i: '4', fixed: true },
   { x: 10, y: 0, w: 2, h: 3, i: '5', fixed: false },
   { x: 0, y: 5, w: 2, h: 5, i: '6', fixed: false },
   { x: 2, y: 5, w: 2, h: 5, i: '7', fixed: false },
@@ -152,7 +152,7 @@ const handleScroll = (evt: any) => {
       ref="gridLayout"
       v-model:layout="layout"
       :row-height="30"
-      :use-css-transforms="false"
+      :use-css-transforms="true"
     >
       <GridItem
         v-for="item in layout"

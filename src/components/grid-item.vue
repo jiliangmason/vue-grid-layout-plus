@@ -401,15 +401,21 @@ function createStyle() {
   }
 
   // 根据 shouldBeFixed 计算属性来设置 fixed 样式
+  let fixedStyle = style 
   if (shouldBeFixed.value) {
-    style = {
-      ...style,
-      zIndex: '1000',
-      top: `${props.currentScroll + 10}px`,
+    // 与顶部保持10px的距离，避免与顶部视觉上完全重叠
+    const top = props.currentScroll + 10
+    if (state.useCssTransforms) {
+      fixedStyle = setTransform(top, pos.left!, pos.width, pos.height)
+      fixedStyle = {
+        ...fixedStyle,
+        // @ts-ignore
+        zIndex: '1000',
+      }
     }
   }
 
-  state.style = style
+  state.style = fixedStyle
 }
 
 function emitContainerResized() {
