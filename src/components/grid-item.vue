@@ -35,6 +35,8 @@ const props = withDefaults(defineProps<GridItemProps>(), {
   isResizable: undefined,
   isBounded: undefined,
   static: false,
+  fixed: false,
+  currentScroll: 0,
   minH: 1,
   minW: 1,
   maxH: Infinity,
@@ -240,10 +242,24 @@ defineExpose({ state, wrapper })
 const isAndroid =
   typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase().includes('android') : false
 
-const resizableAndNotStatic = computed(() => state.resizable && !props.static)
+const resizableAndNotStatic = computed(() => state.resizable && !props.static && !shouldBeFixed.value)
 const renderRtl = computed(() => (layout.isMirrored ? !state.rtl : state.rtl))
 const draggableOrResizableAndNotStatic = computed(() => {
-  return (state.draggable || state.resizable) && !props.static
+  return (state.draggable || state.resizable) && !props.static && !shouldBeFixed.value
+})
+
+// 计算是否应该固定到顶部
+const shouldBeFixed = computed(() => {
+  // 只有 fixed=true 时才考虑滚动条件
+  if (!props.fixed) return false
+  if (props.currentScroll === undefined) return false
+  
+  // 计算当前元素的 top 位置
+  const pos = calcPosition(props.x, props.y, props.w, props.h)
+  const elementTop = pos.top
+  
+  // 如果滚动位置大于等于元素的 top 位置，则固定
+  return props.currentScroll >= elementTop
 })
 
 const nh = useNameHelper('item')
@@ -253,6 +269,7 @@ const className = computed(() => {
     [nh.b()]: true,
     [nh.bm('resizable')]: resizableAndNotStatic.value,
     [nh.bm('static')]: props.static,
+    [nh.bm('fixed')]: shouldBeFixed.value,
     [nh.bm('resizing')]: state.isResizing,
     [nh.bm('dragging')]: state.isDragging,
     [nh.bm('transform')]: state.useCssTransforms,
@@ -276,6 +293,12 @@ watch(
   () => {
     nextTickOnce(tryMakeDraggable)
     nextTickOnce(tryMakeResizable)
+  },
+)
+watch(
+  () => props.currentScroll,
+  () => {
+    nextTickOnce(createStyle)
   },
 )
 watch(
@@ -377,6 +400,15 @@ function createStyle() {
     }
   }
 
+  // 根据 shouldBeFixed 计算属性来设置 fixed 样式
+  if (shouldBeFixed.value) {
+    style = {
+      ...style,
+      zIndex: '1000',
+      top: `${props.currentScroll + 10}px`,
+    }
+  }
+
   state.style = style
 }
 
@@ -396,7 +428,7 @@ function emitContainerResized() {
 }
 
 function handleResize(event: MouseEvent & { edges: any }) {
-  if (props.static) return
+  if (props.static || shouldBeFixed.value) return
 
   const type = event.type
   if (
@@ -492,7 +524,7 @@ function handleResize(event: MouseEvent & { edges: any }) {
 }
 
 function handleDrag(event: MouseEvent) {
-  if (props.static || state.isResizing) return
+  if (props.static || shouldBeFixed.value || state.isResizing) return
   
   const type = event.type
   if ((type === 'dragstart' && state.isDragging) || (type !== 'dragstart' && !state.isDragging)) {
@@ -597,11 +629,7 @@ function handleDrag(event: MouseEvent) {
   //   emit('move', props.i, pos.x, pos.y, event)
   // }
   emit('move', props.i, pos.x, pos.y, event)
-  // if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
-  //   console.log('yuan-drag', props.i, event.clientX, event.clientY)
-  //   emit('moved', props.i, pos.x, pos.y, event)
-  // }
-  if (event.type === 'dragend') {
+  if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
     emit('moved', props.i, pos.x, pos.y, event)
   }
   emitter.emit('dragEvent', event.type, props.i, pos.x, pos.y, innerH, innerW)
@@ -733,7 +761,7 @@ function tryMakeDraggable() {
 
   if (!interactObj.value) return
 
-  if (state.draggable && !props.static) {
+  if (state.draggable && !props.static && !shouldBeFixed.value) {
     const opts = {
       ignoreFrom: props.dragIgnoreFrom,
       allowFrom: props.dragAllowFrom,
@@ -759,7 +787,7 @@ function tryMakeResizable() {
 
   if (!interactObj.value) return
 
-  if (state.resizable && !props.static) {
+  if (state.resizable && !props.static && !shouldBeFixed.value) {
     const maximum = calcPosition(0, 0, props.maxW, props.maxH)
     const minimum = calcPosition(0, 0, props.minW, props.minH)
 

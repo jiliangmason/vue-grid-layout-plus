@@ -4,19 +4,21 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 // you can import from 'lodash-es' or implement it by yourself
 import { throttle } from '@vexip-ui/utils'
 
+import GridItem from '../../src/components/grid-item.vue'
+
 import type { GridLayout } from 'grid-layout-plus'
 
 const layout = ref([
-  { x: 0, y: 0, w: 2, h: 2, i: '0' },
-  { x: 2, y: 0, w: 2, h: 4, i: '1' },
-  { x: 4, y: 0, w: 2, h: 5, i: '2' },
-  { x: 6, y: 0, w: 2, h: 3, i: '3' },
-  { x: 8, y: 0, w: 2, h: 3, i: '4' },
-  { x: 10, y: 0, w: 2, h: 3, i: '5' },
-  { x: 0, y: 5, w: 2, h: 5, i: '6' },
-  { x: 2, y: 5, w: 2, h: 5, i: '7' },
-  { x: 4, y: 5, w: 2, h: 5, i: '8' },
-  { x: 5, y: 10, w: 4, h: 3, i: '9' },
+  { x: 0, y: 0, w: 2, h: 2, i: '0', fixed: false },
+  { x: 2, y: 0, w: 2, h: 4, i: '1', fixed: false },
+  { x: 4, y: 0, w: 2, h: 5, i: '2', fixed: true },
+  { x: 6, y: 0, w: 2, h: 3, i: '3', fixed: false },
+  { x: 8, y: 0, w: 2, h: 3, i: '4', fixed: false },
+  { x: 10, y: 0, w: 2, h: 3, i: '5', fixed: false },
+  { x: 0, y: 5, w: 2, h: 5, i: '6', fixed: false },
+  { x: 2, y: 5, w: 2, h: 5, i: '7', fixed: false },
+  { x: 4, y: 5, w: 2, h: 5, i: '8', fixed: false },
+  { x: 5, y: 10, w: 4, h: 3, i: '9', fixed: false },
 ])
 
 const wrapper = ref<HTMLElement>()
@@ -58,6 +60,7 @@ const drag = throttle(() => {
       w: 2,
       h: 2,
       i: dropId,
+      fixed: false,
     })
   }
 
@@ -115,6 +118,7 @@ function dragEnd() {
     w: dragItem.w,
     h: dragItem.h,
     i: dragItem.i,
+    fixed: false,
   })
   gridLayout.value.dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
 
@@ -126,18 +130,14 @@ function dragEnd() {
     item.wrapper.style.display = ''
   } catch (e) {}
 }
+const currentScroll = ref(0)
+const handleScroll = (evt: any) => {
+  console.log('scroll', evt.target.scrollTop)
+  currentScroll.value = evt.target.scrollTop
+}
 </script>
 
 <template>
-  <div class="layout-json">
-    Displayed as <code>[x, y, w, h]</code>:
-    <div class="columns">
-      <div v-for="item in layout" :key="item.i" class="layout-item">
-        <b>{{ item.i }}</b>: [{{ item.x }}, {{ item.y }}, {{ item.w }}, {{ item.h }}]
-      </div>
-    </div>
-  </div>
-  <br />
   <div
     class="droppable-element"
     draggable="true"
@@ -147,16 +147,36 @@ function dragEnd() {
   >
     Droppable Element (Drag me!)
   </div>
-  <div ref="wrapper">
-    <GridLayout ref="gridLayout" v-model:layout="layout" :row-height="30">
-      <template #item="{ item }">
+  <div ref="wrapper" class="wrapper" @scroll="handleScroll">
+    <GridLayout
+      ref="gridLayout"
+      v-model:layout="layout"
+      :row-height="30"
+      :use-css-transforms="false"
+    >
+      <GridItem
+        v-for="item in layout"
+        :key="item.i"
+        :i="item.i"
+        :w="item.w"
+        :h="item.h"
+        :x="item.x"
+        :y="item.y"
+        :fixed="item.fixed"
+        :current-scroll="currentScroll"
+      >
         <span class="text">{{ item.i }}</span>
-      </template>
+      </GridItem>
     </GridLayout>
   </div>
 </template>
 
 <style scoped>
+.wrapper {
+  height: 400px;
+  overflow: auto;
+}
+
 .vgl-layout {
   background-color: #eee;
 }

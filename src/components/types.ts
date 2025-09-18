@@ -28,6 +28,8 @@ export interface GridItemProps {
   isResizable?: boolean,
   isBounded?: boolean,
   static?: boolean,
+  fixed?: boolean,
+  currentScroll?: number,
   minH?: number,
   minW?: number,
   maxH?: number,
