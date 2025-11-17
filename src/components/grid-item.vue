@@ -418,16 +418,20 @@ function createStyle() {
         // @ts-ignore
         zIndex: '1000',
       }
+    } else {
+      fixedStyle = {
+        top: top + 'px',
+        // @ts-ignore
+        zIndex: '1000',
+      }
     }
   }
 
   // Float elements should have higher z-index to appear above other elements
-  if (props.float) {
-    fixedStyle = {
-      ...fixedStyle,
-      // @ts-ignore
-      zIndex: '999',
-    }
+  fixedStyle = {
+    ...fixedStyle,
+    // @ts-ignore
+    zIndex: props.float ? '1' : 'auto',
   }
 
   state.style = fixedStyle
