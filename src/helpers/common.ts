@@ -59,8 +59,8 @@ export function collides(l1: LayoutItem, l2: LayoutItem): boolean {
  * @return Compacted Layout.
  */
 export function compact(layout: Layout, verticalCompact?: boolean, minPositions?: any): Layout {
-  // Statics and float elements go in the compareWith array right away so items flow around them.
-  const compareWith = layout.filter(l => l.static || l.float)
+  // Only statics go in the compareWith array. Float elements are excluded so other items can overlap with them.
+  const compareWith = layout.filter(l => l.static)
   // We go through the items by row and column.
   const sorted = sortLayoutItemsByRowCol(layout)
   // Holding for new items.
@@ -74,7 +74,7 @@ export function compact(layout: Layout, verticalCompact?: boolean, minPositions?
       l = compactItem(compareWith, l, verticalCompact, minPositions)
 
       // Add to comparison array. We only collide with items before this one.
-      // Statics and floats are already in this array.
+      // Statics are already in this array.
       compareWith.push(l)
     }
 
@@ -99,22 +99,22 @@ export function compactItem(
 ): LayoutItem {
   if (verticalCompact) {
     // Move the element up as far as it can go without colliding.
-    // Include float elements in collision detection so we avoid them
-    while (l.y > 0 && !getFirstCollision(compareWith, l, true)) {
+    // Float elements are excluded from collision detection, so items can overlap with them
+    while (l.y > 0 && !getFirstCollision(compareWith, l)) {
       l.y--
     }
   } else if (minPositions) {
     const minY = minPositions[l.i].y
-    // Include float elements in collision detection so we avoid them
-    while (l.y > minY && !getFirstCollision(compareWith, l, true)) {
+    // Float elements are excluded from collision detection, so items can overlap with them
+    while (l.y > minY && !getFirstCollision(compareWith, l)) {
       l.y--
     }
   }
 
   // Move it down, and keep moving it down if it's colliding.
-  // Include float elements in collision detection so we avoid them
+  // Float elements are excluded from collision detection, so items can overlap with them
   let collides
-  while ((collides = getFirstCollision(compareWith, l, true))) {
+  while ((collides = getFirstCollision(compareWith, l))) {
     l.y = collides.y + collides.h
   }
   return l
@@ -168,13 +168,13 @@ export function getLayoutItem(layout: Layout, id: number | string): LayoutItem |
  * perhaps that is the wrong thing to do.
  *
  * @param  {Object} layoutItem Layout item.
- * @param  {boolean} includeFloat If true, include float elements in collision detection (for compact operations).
  * @return {Object|undefined}  A colliding layout item, or undefined.
  */
-export function getFirstCollision(layout: Layout, layoutItem: LayoutItem, includeFloat = false): LayoutItem | undefined {
+export function getFirstCollision(layout: Layout, layoutItem: LayoutItem): LayoutItem | undefined {
   for (let i = 0, len = layout.length; i < len; i++) {
-    // Skip float elements unless explicitly included (for compact operations)
-    if (!includeFloat && layout[i].float) continue
+    // Skip float elements - they don't participate in collision detection
+    // so other items can overlap with them
+    if (layout[i].float) continue
     if (collides(layout[i], layoutItem)) { 
       return layout[i]
     }
@@ -213,7 +213,11 @@ export function moveElement(
   isUserAction = false,
   preventCollision = false,
 ): Layout {
+  // Don't move static elements
   if (layoutItem.static) return layout
+  
+  // Don't move float elements unless it's a user action (dragging)
+  if (layoutItem.float && !isUserAction) return layout
 
   const oldX = layoutItem.x
   const oldY = layoutItem.y
@@ -255,8 +259,7 @@ export function moveElement(
     // Don't move static items - we have to move *this* element away
     if (collision.static) {
       layout = moveElementAwayFromCollision(layout, collision, layoutItem, isUserAction)
-    } else if (!layoutItem.float) {
-      // If the dragged element is float, don't move other elements
+    } else {
       layout = moveElementAwayFromCollision(layout, layoutItem, collision, isUserAction)
     }
   }
@@ -281,7 +284,7 @@ export function moveElementAwayFromCollision(
   isUserAction?: boolean,
 ): Layout {
   // Don't move float elements - they should remain in place
-  if (itemToMove.float) return layout
+  if (itemToMove.float || collidesWith.float) return layout
   
   const preventCollision = false // we're already colliding
   // If there is enough space above the collision to put this element, move it there.
