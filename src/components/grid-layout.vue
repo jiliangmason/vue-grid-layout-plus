@@ -250,7 +250,7 @@ provide(
 )
 provide(EMITTER_KEY, emitter)
 
-defineExpose({ state, wrapper, getItem, resizeEvent, dragEvent, layoutUpdate, fixedEvent })
+defineExpose({ state, wrapper, getItem, resizeEvent, dragEvent, layoutUpdate, fixedEvent, compactLayout })
 
 function increaseItem(item: any) {
   itemInstances.set(item.i, item)
@@ -385,6 +385,12 @@ function dragEvent(
     positionsBeforeDrag = undefined
     emit('layout-updated', currentLayout.value)
   }
+}
+
+function compactLayout() {
+  compact(currentLayout.value, props.verticalCompact)
+  emitter.emit('compact')
+  updateHeight()
 }
 
 function resizeEvent(

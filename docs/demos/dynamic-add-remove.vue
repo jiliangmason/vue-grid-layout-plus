@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 
+import { compact } from '../../src/helpers/common'
+
 let index = 5
 
 const draggable = ref(true)
+const gridLayoutRef = ref<InstanceType<any> | null>(null)
 const resizable = ref(true)
 const colNum = ref(12)
 const selectedItemId = ref<string | null>(null)
@@ -68,9 +71,18 @@ function removeItem(id: string) {
 
 const floatItemId = ref('0')
 function updateFloatItem() {
-  const item = layout.find(item => item.i === floatItemId.value)
+  const item = layout.find(item => item.i == floatItemId.value)
   if (item) {
     item.float = !item.float
+    if (!item.float) {
+      setTimeout(() => {
+        gridLayoutRef.value.dragEvent('dragend', item.i, item.x, item.y, item.w, item.h)
+      }, 100)
+    } else {
+      setTimeout(() => {
+        gridLayoutRef.value.compactLayout()
+      }, 100)
+    }
   }
 }
 
@@ -135,6 +147,7 @@ function updateFloatItem() {
   </div>
 
   <GridLayout
+    ref="gridLayoutRef"
     v-model:layout="layout"
     :col-num="colNum"
     :row-height="30"
