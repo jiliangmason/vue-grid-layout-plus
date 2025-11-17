@@ -133,14 +133,14 @@ function updateFloatItem() {
     </div>
   </div>
 
-  <div class="layout-json">
+  <!-- <div class="layout-json">
     <h4>布局信息 <code>[x, y, w, h]</code>:</h4>
     <div class="columns">
       <div v-for="item in layout" :key="item.i" class="layout-item">
         <b>{{ item.i }}</b>: [{{ item.x }}, {{ item.y }}, {{ item.w }}, {{ item.h }}]
       </div>
     </div>
-  </div>
+  </div> -->
 
   <div class="instructions">
     <p>💡 点击组件来选择它，然后点击"添加组件"按钮在选中组件后面插入新组件</p>

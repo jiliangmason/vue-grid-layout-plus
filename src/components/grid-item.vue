@@ -697,14 +697,11 @@ function calcXY(top: number, left: number) {
   const colWidth = calcColWidth()
 
   // left = colWidth * x + margin * (x + 1)
-  // l = cx + m(x+1)
-  // l = cx + mx + m
-  // l - m = cx + mx
-  // l - m = x(c + m)
-  // (l - m) / (c + m) = x
-  // x = (left - margin) / (coldWidth + margin)
-  let x = Math.round((left - state.margin[0]) / (colWidth + state.margin[0]))
-  let y = Math.round((top - state.margin[1]) / (state.rowHeight + state.margin[1]))
+  const rawX = (left - state.margin[0]) / (colWidth + state.margin[0])
+  const rawY = (top - state.margin[1]) / (state.rowHeight + state.margin[1])
+
+  let x = props.float ? rawX : Math.round(rawX)
+  let y = props.float ? rawY : Math.round(rawY)
 
   // Capping
   x = Math.max(Math.min(x, state.cols - innerW), 0)
