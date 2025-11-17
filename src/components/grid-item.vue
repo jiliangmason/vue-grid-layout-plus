@@ -407,10 +407,10 @@ function createStyle() {
   }
 
   // 根据 shouldBeFixed 计算属性来设置 fixed 样式
-  let fixedStyle = style 
+  let fixedStyle = style
   if (shouldBeFixed.value) {
     // 与顶部保持10px的距离，避免与顶部视觉上完全重叠
-    const top = state.scrollTop + 4
+    const top = state.scrollTop
     if (state.useCssTransforms) {
       fixedStyle = setTransform(top, pos.left!, pos.width, pos.height)
       fixedStyle = {
@@ -418,6 +418,15 @@ function createStyle() {
         // @ts-ignore
         zIndex: '1000',
       }
+    }
+  }
+
+  // Float elements should have higher z-index to appear above other elements
+  if (props.float) {
+    fixedStyle = {
+      ...fixedStyle,
+      // @ts-ignore
+      zIndex: '999',
     }
   }
 
@@ -637,10 +646,9 @@ function handleDrag(event: MouseEvent) {
   lastX = x
   lastY = y
 
-  // if (innerX !== pos.x || innerY !== pos.y) {
-  //   emit('move', props.i, pos.x, pos.y, event)
-  // }
-  emit('move', props.i, pos.x, pos.y, event)
+  if (innerX !== pos.x || innerY !== pos.y) {
+    emit('move', props.i, pos.x, pos.y, event)
+  }
   if (event.type === 'dragend' && (previousX !== innerX || previousY !== innerY)) {
     emit('moved', props.i, pos.x, pos.y, event)
   }

@@ -29,6 +29,7 @@ export interface GridItemProps {
   isBounded?: boolean,
   static?: boolean,
   fixed?: boolean,
+  float?: boolean,
   currentScroll?: number,
   minH?: number,
   minW?: number,

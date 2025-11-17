@@ -132,9 +132,14 @@ function removeTab(tabName: string) {
   const index = tabConfigs.findIndex(tab => tab.name === tabName)
   if (index > -1) {
     tabConfigs.splice(index, 1)
-    // 如果删除的是当前激活的 tab，切换到第一个 tab
+    // 如果删除的是当前激活的 tab，智能选择下一个 tab
     if (activeTab.value === tabName) {
-      activeTab.value = tabConfigs[0].name
+      // 如果删除的不是最后一个，选择下一个；否则选择前一个
+      if (index < tabConfigs.length) {
+        activeTab.value = tabConfigs[index].name
+      } else {
+        activeTab.value = tabConfigs[index - 1].name
+      }
     }
   }
 }
@@ -301,22 +306,23 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
   item.y = newY
 
   const collision = getFirstCollision(layout, item) as any
-  const parentRect = gridLayout_sub.value[0].wrapper.getBoundingClientRect()
+  const currentTabIndex = tabConfigs.findIndex(tab => tab.name === activeTab.value)
+  const parentRect = gridLayout_sub.value[currentTabIndex].wrapper.getBoundingClientRect()
 
-  if (collision?.container && !tabConfigs[0].layout.find((item: any) => item.i === 'dropId')) {
-    tabConfigs[0].layout.push({
-      x: (tabConfigs[0].layout.length * 20) * colNum.value,
-      y: tabConfigs[0].layout.length + colNum.value,
+  if (collision?.container && !tabConfigs[currentTabIndex].layout.find((item: any) => item.i === 'dropId')) {
+    tabConfigs[currentTabIndex].layout.push({
+      x: (tabConfigs[currentTabIndex].layout.length * 20) * colNum.value,
+      y: tabConfigs[currentTabIndex].layout.length + colNum.value,
       w: item.w,
       h: item.h,
       i: 'dropId',
     })
   }
 
-  const index = tabConfigs[0].layout.findIndex(item => item.i === 'dropId')
+  const index = tabConfigs[currentTabIndex].layout.findIndex(item => item.i === 'dropId')
   if (index > -1) {
     await nextTick()
-    const item_drop = gridLayout_sub.value[0].getItem('dropId')
+    const item_drop = gridLayout_sub.value[currentTabIndex].getItem('dropId')
     const item_parent = gridLayout.value.getItem(item.i)
     // console.log('item_drop', gridLayout_sub.value[0], item_drop)
     if (!item_drop) return
@@ -326,7 +332,7 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
     } catch (e) {}
     
     const left = evt.clientX - parentRect.left
-    const top = evt.clientY - parentRect.top + gridLayout_sub.value[0].wrapper.scrollTop
+    const top = evt.clientY - parentRect.top + gridLayout_sub.value[currentTabIndex].wrapper.scrollTop
     
     Object.assign(item_drop.state, {
       top,
@@ -336,20 +342,20 @@ async function handleItemMove(id: string | number, newX: number, newY: number, e
     // console.log('position-collision', top, left, newPos)
 
     if (collision) {
-      gridLayout_sub.value[0].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      gridLayout_sub.value[currentTabIndex].dragEvent('dragstart', 'dropId', newPos.x, newPos.y, item.h, item.w)
       if (item_parent.state.isDragging) {
         gridLayout.value.dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
       }
       dragItem.i = id.toString()
-      dragItem.x = tabConfigs[0].layout[index].x
-      dragItem.y = tabConfigs[0].layout[index].y
+      dragItem.x = tabConfigs[currentTabIndex].layout[index].x
+      dragItem.y = tabConfigs[currentTabIndex].layout[index].y
       dragItem.w = item.w
       dragItem.h = item.h
       // await nextTick()
       // compact(tabConfigs[0].layout, false)
     } else {
-      gridLayout_sub.value[0].dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
-      tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
+      gridLayout_sub.value[currentTabIndex].dragEvent('dragend', 'dropId', newPos.x, newPos.y, item.h, item.w)
+      tabConfigs[currentTabIndex].layout = tabConfigs[currentTabIndex].layout.filter(item => item.i !== 'dropId')
     }
     
   }
@@ -368,25 +374,27 @@ function handleItemMoved(id: string | number, newX: number, newY: number) {
   const collision = getFirstCollision(layout, item) as any
   
   if (collision) {
-    gridLayout_sub.value[0].dragEvent('dragend', 'dropId', dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+    const currentTabIndex = tabConfigs.findIndex(tab => tab.name === activeTab.value)
+    gridLayout_sub.value[currentTabIndex].dragEvent('dragend', 'dropId', dragItem.x, dragItem.y, dragItem.h, dragItem.w)
   } else {
     return
   }
   
-  tabConfigs[0].layout = tabConfigs[0].layout.filter(item => item.i !== 'dropId')
-  tabConfigs[0].layout.push({
+  const currentTabIndex = tabConfigs.findIndex(tab => tab.name === activeTab.value)
+  tabConfigs[currentTabIndex].layout = tabConfigs[currentTabIndex].layout.filter(item => item.i !== 'dropId')
+  tabConfigs[currentTabIndex].layout.push({
     x: dragItem.x,
     y: dragItem.y,
     w: dragItem.w,
     h: dragItem.h,
     i: dragItem.i,
   })
-  // gridLayout_sub.value[0].layoutUpdate()
+  // gridLayout_sub.value[currentTabIndex].layoutUpdate()
 
   nextTick(() => {
-    gridLayout_sub.value[0].dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
+    gridLayout_sub.value[currentTabIndex].dragEvent('dragend', dragItem.i, dragItem.x, dragItem.y, dragItem.h, dragItem.w)
     
-    const item_drop = gridLayout_sub.value[0].getItem('dropId')
+    const item_drop = gridLayout_sub.value[currentTabIndex].getItem('dropId')
 
     const index = layout.findIndex(layoutItem => layoutItem.i === id)
     layout.splice(index, 1)
@@ -422,7 +430,8 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     id,
   )
 
-  const target = tabConfigs[0].layout.find(item => item.i == id.toString())
+  const currentTabIndex = tabConfigs.findIndex(tab => tab.name === activeTab.value)
+  const target = tabConfigs[currentTabIndex].layout.find(item => item.i == id.toString())
   
   if (isOutside && !layout.find(item => item.i === sub_dropId)) {
     layout.push({
@@ -436,7 +445,7 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     })
   }
   
-  const item_drop = gridLayout_sub.value[0].getItem(id.toString())
+  const item_drop = gridLayout_sub.value[currentTabIndex].getItem(id.toString())
   const index = layout.findIndex(item => item.i === sub_dropId)
 
   await nextTick()
@@ -462,7 +471,7 @@ async function handleSubItemMove(id: string | number, newX: number, newY: number
     if (isOutside) {
       gridLayout.value.dragEvent('dragstart', sub_dropId, newPos.x, newPos.y, target!.h, target!.w)
       if (item_drop.state.isDragging) {
-        gridLayout_sub.value[0].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
+        gridLayout_sub.value[currentTabIndex].dragEvent('dragend', sub_dropId, newPos.x, newPos.y, item.h, item.w)
       }
       dragItem1.x = layout[index].x
       dragItem1.y = layout[index].y
@@ -552,8 +561,9 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
   gridLayout.value.dragEvent('dragend', dragItem1.i, dragItem1.x, dragItem1.y, dragItem1.h, dragItem1.w, layout)
   
   
-  const index = tabConfigs[0].layout.findIndex(layoutItem => layoutItem.i == id)
-  tabConfigs[0].layout.splice(index, 1)
+  const currentTabIndex = tabConfigs.findIndex(tab => tab.name === activeTab.value)
+  const index = tabConfigs[currentTabIndex].layout.findIndex(layoutItem => layoutItem.i == id)
+  tabConfigs[currentTabIndex].layout.splice(index, 1)
   
   const item = gridLayout.value.getItem(sub_dropId)
   if (!item) return
@@ -631,8 +641,6 @@ async function handleSubItemMoved(id: string | number, newX: number, newY: numbe
                   :y="nestedItem.y"
                   :w="nestedItem.w"
                   :h="nestedItem.h"
-                  @move="handleSubItemMove"
-                  @moved="handleSubItemMoved"
                 >
                   <div
                     class="grid-item-content"

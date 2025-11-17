@@ -356,13 +356,15 @@ function dragEvent(
 
     emitter.emit('updateWidth', state.width)
   } else {
-    console.log('moveElement+++++', eventName, id, l, currentLayout.value, state.placeholder)
     nextTick(() => {
       state.isDragging = false
     })
   }
+
+  // if (!l.float) {
   // Move the element to the dragged location.
   currentLayout.value = moveElement(currentLayout.value, l, x, y, true, props.preventCollision)
+  //}
 
   if (props.restoreOnDrag) {
     // Do not compact items more than in layout before drag
@@ -371,7 +373,9 @@ function dragEvent(
     compact(currentLayout.value, props.verticalCompact, positionsBeforeDrag)
     l.static = false
   } else {
-    compact(currentLayout.value, props.verticalCompact)
+    if (!l.float) {
+      compact(currentLayout.value, props.verticalCompact)
+    }
   }
 
   // needed because vue can't detect changes on array element properties

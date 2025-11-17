@@ -10,11 +10,11 @@ const selectedItemId = ref<string | null>(null)
 const insertCount = ref(1)
 
 const layout = reactive([
-  { x: 0, y: 0, w: 2, h: 2, i: '0' },
-  { x: 2, y: 0, w: 2, h: 2, i: '1' },
-  { x: 4, y: 0, w: 2, h: 2, i: '2' },
-  { x: 6, y: 0, w: 2, h: 2, i: '3' },
-  { x: 8, y: 0, w: 2, h: 2, i: '4' },
+  { x: 0, y: 0, w: 2, h: 2, i: '0', float: false },
+  { x: 2, y: 0, w: 2, h: 2, i: '1', float: false },
+  { x: 4, y: 0, w: 2, h: 2, i: '2', float: false },
+  { x: 6, y: 0, w: 2, h: 2, i: '3', float: false },
+  { x: 8, y: 0, w: 2, h: 2, i: '4', float: false },
 ])
 
 function selectItem(id: string) {
@@ -37,6 +37,7 @@ function addItem() {
           w: 2,
           h: 2,
           i: `${index++}`,
+          float: false,
         }
         layout.splice(insertPosition + i, 0, newItem)
       }
@@ -50,6 +51,7 @@ function addItem() {
         w: 2,
         h: 2,
         i: `${index++}`,
+        float: false,
       })
     }
   }
@@ -63,6 +65,16 @@ function removeItem(id: string) {
     // 重新排列布局
   }
 }
+
+const floatItemId = ref('0')
+function updateFloatItem() {
+  const item = layout.find(item => item.i === floatItemId.value)
+  if (item) {
+    item.float = !item.float
+  }
+}
+
+
 </script>
 
 <template>
@@ -81,6 +93,15 @@ function removeItem(id: string) {
     <div class="control-group">
       <button type="button" :disabled="insertCount < 1" @click="addItem">
         添加 {{ insertCount }} 个组件
+      </button>
+      <input
+        v-model.number="floatItemId"
+        type="number"
+        min="1"
+        max="10"
+      />
+      <button type="button" @click="updateFloatItem">
+        改浮动组件
       </button>
     </div>
     <div class="control-group">
